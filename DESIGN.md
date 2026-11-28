@@ -63,20 +63,68 @@ both look the same every day and stop being interesting fast (Mark, 2026-11-28).
 - **Keep raw data long enough to rescore** after changing a rule.
 - **Health alerts become tm tasks** (camera offline / no frames), not just Discord.
 
-## Architecture: DRAFT (see the 2026-11-28 discussion)
+## Decisions (2026-11-28)
+
+- **Story of the season** is the organising idea: every visit to the page shows the current
+  stage and the season's timeline so far. **Season wrap-up** at the end (full actogram,
+  construction + life films, key dates, totals, BTO record), frozen and **archived per year**;
+  compare seasons (e.g. first-egg dates) over the years.
+- **Watcher on the cluster** (a Pi 4 should cope; add a Pi if load grows). **Stream from
+  Frigate's go2rtc**, not the camera: Frigate is the camera hub (no point-to-point camera
+  connections; maybe a dedicated Frigate box later). Record the dependency in the k8s CLAUDE.md.
+  The watcher must **fail loud** if the stream is gone (health alert + tm task): "no frames"
+  must never look like "empty box".
+- **Storage:** **Postgres** (the per-app Postgres 18 + static Retain PV pattern, as opsimath and
+  mg-reporting) is the source of truth for visits, days, milestones, counts, labels, clip scores
+  and the season archive index. **InfluxDB** only for the dense measurement series (Grafana).
+  **Not SQLite on NFS** (startup hangs from stranded NFS locks, seen 2026-09).
+- **Visualisation, two audiences:** the **public page** tells the story; a **Grafana dashboard**
+  is the long-term instrument panel, including correlations with existing data (WeeWX weather,
+  solar): e.g. feeding visits/hour against rain and temperature.
+- **HA via MQTT** with discovery (keeps the feed open to other consumers). Add the nest box to
+  the home dashboard's **cameras tab** (next to the doorbell and allsky): live view, activity
+  now, visits today, current stage.
+- **Discord `#birdbox`** = the river of news: daily digest (actogram row, visits, stage, best
+  still/clip), confirmed milestones, a light capped photo stream. Incoming **webhook**, not a
+  bot. **Health → `#homelab` + tm task** (cluster convention). **Phone push: milestones only.**
+- **Egg/chick counts:** human this season, but **every count is a training/eval label**. Hard
+  because tits cover eggs with lining, clutches of 8-12 stack in a deep cup, chicks pile up,
+  and IR contrast is low, so one frame often under-counts. Train a counter on the labelled
+  frames; promote it to "first guess, human confirms" once it agrees with the human counts.
+
+## Data retention: capture for future models from day one
+
+Rules: **anything a label, milestone or highlight references is kept forever**, and **sample
+unconditionally as well as on triggers** (a training set built only from rule hits inherits
+the rules' blind spots). Tag every record with a **mount epoch** (camera position version).
+
+| What | When | Kept | Size (est.) |
+|---|---|---|---|
+| Measurement series (region activity, brightness, audio loudness) | continuous | forever (InfluxDB) | tiny |
+| 1080p stills before/during/after each visit (go2rtc frame API) | per visit | forever | ~0.4 GB/day at peak |
+| 1080p stills on a fixed schedule (unbiased, incl. empty box) | every 5 min | forever | ~85 MB/day |
+| Continuous camera audio, Opus 8 kHz | continuous | forever | ~170 MB/day |
+| 360p frame a minute (timelapses) | every minute | forever | ~60 MB/day |
+| Frigate motion clips, 1080p + audio | on motion | whole season (Mac SSD) | GBs/day at peak |
+| Human counts / confirmations / verdicts, with frame references | on entry | forever (Postgres) | tiny |
+
+About 50-80 GB per season on the NAS plus clips on the Mac. **NAS was 87% full (479 GB free)
+on 2026-11-28**: fine for one season; before a second, either archive to the Mac SSD (2.1 TB
+free) or add NAS capacity.
+
+## Architecture: DRAFT
 
 Layers, from raw stream to answers:
 
 | Layer | What | Where | Notes |
 |---|---|---|---|
-| 0 Raw | Frigate motion clips (1080p + audio); sampler frames | Mac (Frigate); cluster (sampler) | |
-| 1 Measure | per-frame region activity (entrance / floor / walls), brightness + IR state, audio loudness | sampler | deterministic, no ML |
-| 2 Episodes | visits (entrance episodes, in/out by region order), occupancy bouts, overnight presence | sampler / analyser | |
-| 3 Days | visits/day, first/last activity vs sunrise/sunset, longest absence, on-nest %, hourly profile | analyser | feeds actogram, HA, page |
-| 4 Stages | rule-based stage + milestone **proposals** | analyser | human confirms |
-| 5 Human | egg/chick counts from a chosen "nest check" frame; milestone confirmation | HA / page | → BTO record + labels |
-| 6 Highlights | score clips/frames, pick best of the day | analyser | also builds a training set |
+| 0 Raw | Frigate motion clips (1080p + audio); watcher frames + audio | Mac (Frigate); cluster (watcher) | |
+| 1 Measure | continuous 360p at a few fps: region activity (entrance / floor / walls), brightness + IR state, audio loudness | watcher | deterministic, no ML; visits last seconds, so a frame a minute is not enough |
+| 2 Episodes | visits (entrance bursts; hole darkens by day, brightens by night), direction from region order, occupancy bouts, overnight presence | watcher | |
+| 3 Days | visits/day, first/last activity vs sunrise/sunset, longest absence, share of day occupied, hourly profile | analyser | = actogram row, HA sensors, page numbers |
+| 4 Stages | rule-based **proposals**: building (daytime bursts + bird-free daily median changing), laying/incubation (overnight presence, long sits), hatching (visit rate jump + rising audio loudness from begging), fledging (high activity then silence) | analyser | human confirms with one tap; confirmations are labels |
+| 5 Human | egg/chick counts from a "nest check" frame (1080p still just after a departure, eggs uncovered); milestone confirmation | HA / page | → BTO record (entered by hand) + labels |
+| 6 Highlights | score clips/frames (activity at entrance + floor, duration, daylight, sharpness), top few per day | analyser | also builds the training set |
 
-Open decisions: sampler location (cluster vs Mac), stream source (Frigate's go2rtc vs the
-camera directly), storage (InfluxDB for series, SQLite/Postgres for episodes and labels, NFS
-PV for frames), sampling rates.
+**Sequencing:** build layers 1-2 first and run them through the winter (roosting) to tune on
+real data before the breeding season (tits usually start late March / April).
