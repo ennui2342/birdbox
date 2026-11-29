@@ -2,3 +2,4 @@
 __pycache__/
 *.pyc
 hand-test.mp4
+.ha-backups/

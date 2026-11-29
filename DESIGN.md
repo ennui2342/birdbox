@@ -156,6 +156,8 @@ as a new mount epoch.
   modelled; request 500m, soft-avoids k8s-2 (Syncthing load). HA entities:
   `binary_sensor.bird_box_activity`, `sensor.bird_box_visits_today`, `sensor.bird_box_last_visit`.
   Box still indoors: regions are mount 1 (indoor test frame).
-- **Next:** HA cameras-tab card; when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
+- **2026-11-29: HA card added** (Security view of the 101-elizabeth-way dashboard: `camera.birdbox`
+  portrait 9:16 + status card; backup of the previous dashboard in `.ha-backups/`, gitignored).
+- **Next:** indoor soak review (2026-11-30); when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
   Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
   Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.
