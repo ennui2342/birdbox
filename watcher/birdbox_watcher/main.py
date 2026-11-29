@@ -20,6 +20,7 @@ from .store import Files, Influx, Postgres
 from .streams import Audio, Keyframes, LowRes
 
 VERSION = os.environ.get("BIRDBOX_VERSION", "dev")
+HEARTBEAT = "/tmp/heartbeat"
 log = logging.getLogger("birdbox")
 
 
@@ -84,6 +85,9 @@ def main():
         except queue.Empty:
             ev = None
         now = time.time()
+        # Heartbeat for the k8s liveness probe: catches a hung main loop, which the stream
+        # stall check (below) can't.
+        os.utime(HEARTBEAT) if os.path.exists(HEARTBEAT) else open(HEARTBEAT, "w").close()
 
         if ev:
             kind = ev[0]
