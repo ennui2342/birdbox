@@ -135,3 +135,15 @@ Layers, from raw stream to answers:
 
 **Sequencing:** build layers 1-2 first and run them through the winter (roosting) to tune on
 real data before the breeding season (tits usually start late March / April).
+
+## Possible improvement: portrait mount + longer lens (after a season, if needed)
+
+Camera: 44x44x33 mm cube, 2.8 mm board lens, 92° FOV (Green Feathers specs); no teardown
+found for this model, but Anyka-based modules usually have a standard M12 board lens.
+**Rotating the cube 90° alone adds no nest detail** (same lens and distance, same pixels on the
+nest, just more front/back wall, and the stream arrives sideways, so Frigate would need a
+continuous 1080p re-encode). The gain comes from **rotation + a longer lens (e.g. 3.6 mm,
+~75°)** so the box's long axis fills the 1920 px dimension: ~1.3x detail on the nest. Costs:
+refocusing at ~15-20 cm, keeping the IR-cut filter working, resealing, warranty. **Only if a
+season's data shows egg/chick counts are resolution-limited.** Do it after fledging, and treat it
+as a new mount epoch.
