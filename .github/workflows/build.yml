@@ -3,6 +3,11 @@ name: Test, build and push watcher image
 on:
   push:
     branches: [main]
+    # Only the watcher (or this workflow) changing builds and deploys an image:
+    # docs and pinned frames don't need a rollout.
+    paths:
+      - "watcher/**"
+      - ".github/workflows/build.yml"
 
 env:
   IMAGE: ghcr.io/ennui2342/birdbox-watcher
