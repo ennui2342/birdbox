@@ -87,7 +87,8 @@ both look the same every day and stop being interesting fast (Mark, 2026-11-28).
 - **Discord `#birdbox`** = the river of news: daily digest (actogram row, visits, stage, best
   still/clip), confirmed milestones, a light capped photo stream. Incoming **webhook**, not a
   bot (created 2026-11-29, webhook "birdbox", channel `1576549704278212718`; URL in the gitignored
-  `.env` as `DISCORD_WEBHOOK`, goes to the cluster as a SOPS secret). **Health → `#homelab` +
+  `.env` as `DISCORD_WEBHOOK`, goes to the cluster as a SOPS secret; it is also the GitHub CI
+  secret, so build messages land in `#birdbox`). Flux apply events and **health → `#homelab` +
   tm task** (cluster convention). **Phone push: milestones only.**
 - **Portrait for people, landscape for machines** (2026-11-29). The camera is a standard 16:9
   module, but the hole and the whole floor fit in a **centred 9:16 crop of the 1080p frame
