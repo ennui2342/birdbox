@@ -147,3 +147,14 @@ continuous 1080p re-encode). The gain comes from **rotation + a longer lens (e.g
 refocusing at ~15-20 cm, keeping the IR-cut filter working, resealing, warranty. **Only if a
 season's data shows egg/chick counts are resolution-limited.** Do it after fledging, and treat it
 as a new mount epoch.
+
+## Status
+
+- **2026-11-29: watcher v0 deployed** (`1.20261129.1`) on the cluster (namespace `birdbox`, k8s
+  repo `birdbox/`). Measured ~0.4 cores / 220 MB on a Pi 4 (k8s-1), close to the 0.4-0.6
+  modelled; request 500m, soft-avoids k8s-2 (Syncthing load). HA entities:
+  `binary_sensor.bird_box_activity`, `sensor.bird_box_visits_today`, `sensor.bird_box_last_visit`.
+  Box still indoors: regions are mount 1 (indoor test frame).
+- **Next:** HA cameras-tab card; when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
+  Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
+  Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.
