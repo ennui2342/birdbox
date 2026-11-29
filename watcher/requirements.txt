@@ -1,2 +1,5 @@
 numpy==2.5.5
 opencv-python-headless==5.1.0.95
+paho-mqtt==2.2.0
+psycopg==3.3.9
+psycopg-binary==3.3.9

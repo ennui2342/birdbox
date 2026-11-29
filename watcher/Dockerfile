@@ -7,4 +7,4 @@ COPY birdbox_watcher birdbox_watcher
 COPY regions.json .
 RUN useradd -u 10001 -m app
 USER 10001
-CMD ["python", "-m", "birdbox_watcher.proto"]
+CMD ["python", "-m", "birdbox_watcher.main"]

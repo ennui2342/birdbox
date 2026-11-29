@@ -2,8 +2,9 @@
 
 An episode starts when any region's activity crosses START and ends after QUIET_SECONDS
 with every region below QUIET. Kinds:
-  box      the whole picture changed: walls lit up, a brightness jump, or a colour/IR
-           switch (lid opened, dawn/dusk). Never a visit.
+  box      the whole picture changed: walls lit up, or a colour/IR switch (lid opened,
+           dawn/dusk). Never a visit. Brightness is NOT a box signal: by day the entrance
+           hole is the light source, so a bird in it dims the box by 15-35% (tested).
   entrance activity led by the entrance hole: a visit (direction is decided later, from
            occupancy).
   inside   led by the floor, with the hole quiet: movement inside the box.
@@ -15,7 +16,6 @@ START = 0.05
 QUIET = 0.02
 QUIET_SECONDS = 2.0
 BOX_WALLS = 0.10        # walls this active means the whole box changed
-BOX_BRIGHTNESS = 0.35   # relative brightness jump: big jumps only; a bird in the hole dims the box ~15% by day (it blocks the light source)
 IR_SATURATION = 8.0     # mean saturation below this: camera is in IR mode
 MIN_SECONDS = 0.5       # shorter blips are dropped (camera settling, codec noise)
 
@@ -34,9 +34,7 @@ class Episode:
     kind: str = ""
 
     def classify(self):
-        b = self.brightness
-        jump = (max(b) - min(b)) / max(min(b), 1.0) if b else 0.0
-        if self.peak["walls"] >= BOX_WALLS or jump >= BOX_BRIGHTNESS or len(self.ir) > 1:
+        if self.peak["walls"] >= BOX_WALLS or len(self.ir) > 1:
             self.kind = "box"
         elif self.first == "entrance" or self.peak["entrance"] >= self.peak["floor"]:
             self.kind = "entrance"
