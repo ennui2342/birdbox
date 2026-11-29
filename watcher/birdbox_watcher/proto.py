@@ -13,7 +13,9 @@ REGIONS = json.load(open(os.environ.get("BIRDBOX_REGIONS", "regions.json")))
 
 
 def frames():
-    cmd = ["ffmpeg", "-v", "error", "-rtsp_transport", "tcp", "-i", SRC,
+    src = sys.argv[1] if len(sys.argv) > 1 else SRC  # a file replays a recording
+    inp = ["-rtsp_transport", "tcp", "-i", src] if src.startswith("rtsp") else ["-i", src]
+    cmd = ["ffmpeg", "-v", "error", *inp,
            "-vf", f"fps={FPS},scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
     n = W * H * 3
@@ -24,12 +26,18 @@ def frames():
         yield np.frombuffer(buf, np.uint8).reshape(H, W, 3)
 
 
+SRC_IS_LIVE = len(sys.argv) < 2 or sys.argv[1].startswith("rtsp")
+START = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+clock = [0]
+
+
 def main():
     meas = Measurer(masks(REGIONS, W, H))
     sec, acc = None, defaultdict(list)
     for f in frames():
         m = meas.frame(f)
-        now = int(time.time())
+        clock[0] += 1
+        now = int(time.time()) if SRC_IS_LIVE else START + clock[0] // FPS
         if sec is not None and now != sec and acc.get("entrance"):
             row = {k: round(max(v) if k in ("entrance", "floor", "walls") else sum(v) / len(v), 3)
                    for k, v in acc.items()}
