@@ -89,6 +89,11 @@ both look the same every day and stop being interesting fast (Mark, 2026-11-28).
   bot (created 2026-11-29, webhook "birdbox", channel `1576549704278212718`; URL in the gitignored
   `.env` as `DISCORD_WEBHOOK`, goes to the cluster as a SOPS secret). **Health → `#homelab` +
   tm task** (cluster convention). **Phone push: milestones only.**
+- **Portrait for people, landscape for machines** (2026-11-29). The camera is a standard 16:9
+  module, but the hole and the whole floor fit in a **centred 9:16 crop of the 1080p frame
+  (608x1080, x offset 656)**. Timelapses, clips, Discord stills, the public page and the HA
+  phone card are portrait crops; Frigate and the watcher measure on the full landscape frame.
+  Re-check the crop window with the zones after any rehang.
 - **Egg/chick counts:** human this season, but **every count is a training/eval label**. Hard
   because tits cover eggs with lining, clutches of 8-12 stack in a deep cup, chicks pile up,
   and IR contrast is low, so one frame often under-counts. Train a counter on the labelled
