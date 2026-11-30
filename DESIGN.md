@@ -158,6 +158,17 @@ as a new mount epoch.
   Box still indoors: regions are mount 1 (indoor test frame).
 - **2026-11-29: HA card added** (Security view of the 101-elizabeth-way dashboard: `camera.birdbox`
   portrait 9:16 + status card; backup of the previous dashboard in `.ha-backups/`, gitignored).
+- **2026-11-30: indoor soak review (25 h, mount 1).** Capture is solid: no restarts, every hour
+  3600 activity + audio points, a still every 5 min, a frame a minute, hourly audio, ~190 MB/day
+  indoors, memory flat (~240 MB), CPU 0.33 cores, HA `visits_today` reset at 00:00, entities go
+  unavailable during a rollout (last-will works). **Visit detection is not yet trustworthy: all
+  13 `entrance` episodes were false, all lighting** (dusk auto-exposure steps; the camera trying
+  day mode and reverting; midday light flapping colour/IR 5x in 13 min). The hole is the brightest
+  region, so it reacts most. Labelled `visit-false` in Postgres. Fix: a lighting veto (ignore
+  clipped pixels; entrance episodes near a box episode or an IR flip become lighting), evaluated
+  by replaying Frigate's clips of these episodes plus the true finger visits.
+  The camera's audio has a noise gate (75% of seconds are exact digital silence); quiet sounds
+  such as faint chicks may be gated before the watcher hears them.
 - **Next:** indoor soak review (2026-11-30); when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
   Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
   Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.
