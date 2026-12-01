@@ -45,9 +45,16 @@ still being tested indoors. Sections marked **DRAFT** are still under discussion
    stages (building, laying, incubation, feeding, fledging), sunrise drift and feeding rate.
    Make it pictorial: tint by day/IR, and annotate the phase changes from the milestones.
 5. **Best clip(s) of the day**: scored and picked automatically.
-6. **Public "nest box today" page**, alongside zephyr.ecafe.org (same publictls pattern):
-   actogram, daily + seasonal timelapses, best clips, current stage. **Stills and curated clips
-   only, never the live stream** (the camera has no working auth).
+6. **Public "nest box today" page: a tab on zephyr.ecafe.org** next to the all-sky camera, not
+   a separate site (Mark, 2026-12-01): actogram, daily + seasonal timelapses, **best clips
+   (video, included: copied from Frigate by the cluster, served from the NAS)**, current stage.
+   **Curated outputs only, never the live stream or the raw archive** (the camera has no working
+   auth; raw stills can include people at nest checks). Likely shape: a small read-only web
+   server in the `birdbox` namespace serving only the renderer's public output directory, and
+   zephyr's public IngressRoute routing a `/nestbox/` prefix to it (cross-namespace is already
+   allowed), GET/HEAD only, same as the all-sky allowlist; the landing page
+   (`allsky/zephyr-site/`, master copy `~/projects/allsky/zephyr-site/`) gains the tab. Keeps
+   the allsky pod untouched.
 7. **BTO Nesting Neighbours records**: daily egg/chick counts, stage codes, outcome.
 
 Rejected: a raw slice keogram and a spatial activity heat map. The box is a static scene, so
@@ -182,6 +189,10 @@ as a new mount epoch.
   >= 0.8 s, an exposure step is one frame), **IR switch window** (+/-10 s, the camera ramps
   exposure around a switch), **unsettled light** (2+ switches in the previous 10 min). New kind
   `lighting`. Result: **6/6 kept, 0 false.** Indoor cases only: add outdoor ones as they come.
+- **Build order (agreed 2026-12-01):** detector proven on 2-3 outdoor days -> daily renderer on
+  the cluster (timelapse, actogram row + season actogram, daily nest frame, best moments/clips,
+  all to the NAS) -> `#birdbox` daily digest + Grafana dashboard -> public zephyr tab in January,
+  with stage proposals before nest building (~March).
 - **Next:** indoor soak review (2026-11-30); when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
   Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
   Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.
