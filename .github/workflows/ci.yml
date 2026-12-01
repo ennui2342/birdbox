@@ -1,0 +1,23 @@
+name: CI
+
+# Runs on every pull request. The job is called `test` because the Dependabot
+# merge sweep (.github/workflows/dependabot.yml) requires a passing `test` before
+# it merges a patch/minor update (~/projects/k8s/SECURITY.md).
+# The same tests build.yml runs before building, here on pull requests too.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: watcher
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q tests

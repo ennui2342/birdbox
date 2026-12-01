@@ -8,6 +8,9 @@ on:
     paths:
       - "watcher/**"
       - ".github/workflows/build.yml"
+  # The Dependabot merge sweep (dependabot.yml) starts this after merging, since a
+  # merge by GITHUB_TOKEN triggers no workflows.
+  workflow_dispatch:
 
 env:
   IMAGE: ghcr.io/ennui2342/birdbox-watcher
