@@ -169,6 +169,11 @@ as a new mount epoch.
   by replaying Frigate's clips of these episodes plus the true finger visits.
   The camera's audio has a noise gate (75% of seconds are exact digital silence); quiet sounds
   such as faint chicks may be gated before the watcher hears them.
+- **2026-12-01: hung outside = mount 2.** Day frame pinned 11:56, regions redrawn (floor octagon
+  avoids the four corner gaps that let outside light in), `BIRDBOX_MOUNT=2`, Frigate zones matched
+  and birdbox clip/snapshot retention set to 240 days. The move's 53-min outage crash-looped the
+  watcher as designed and health-monitor filed tm `2e1f8c0b` (fail-loud verified end to end).
+  Night (IR) frame still to pin after dark.
 - **Next:** indoor soak review (2026-11-30); when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
   Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
   Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.
