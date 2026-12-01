@@ -1,0 +1,11 @@
+{
+  "_doc": "Labelled replay cases for the visit detector. Footage: Frigate's birdbox recordings (fetch with eval/fetch.py on the Mac). Times Europe/London. visits = real entrance visits in the window.",
+  "cases": [
+    {"name": "hand1",   "mount": 1, "start": "2026-11-29 11:02:45", "end": "2026-11-29 11:03:45", "visits": 2, "note": "two finger visits, then lid opened (box)"},
+    {"name": "hand2",   "mount": 1, "start": "2026-11-29 11:17:15", "end": "2026-11-29 11:18:00", "visits": 2, "note": "two finger visits"},
+    {"name": "hand3",   "mount": 1, "start": "2026-11-29 11:26:20", "end": "2026-11-29 11:27:00", "visits": 2, "note": "two finger visits, the first deep (dimmed the box 32%)"},
+    {"name": "dusk",    "mount": 1, "start": "2026-11-29 15:25:00", "end": "2026-11-29 15:40:00", "visits": 0, "note": "room darkening: auto-exposure steps, then IR switch 15:38"},
+    {"name": "morning", "mount": 1, "start": "2026-11-30 09:35:00", "end": "2026-11-30 09:40:00", "visits": 0, "note": "camera tried day mode (box went black, hole bright) and reverted"},
+    {"name": "midday",  "mount": 1, "start": "2026-11-30 12:30:00", "end": "2026-11-30 12:47:00", "visits": 0, "note": "light at the colour/IR threshold: 5 flips in 13 min"}
+  ]
+}

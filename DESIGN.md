@@ -174,6 +174,14 @@ as a new mount epoch.
   and birdbox clip/snapshot retention set to 240 days. The move's 53-min outage crash-looped the
   watcher as designed and health-monitor filed tm `2e1f8c0b` (fail-loud verified end to end).
   Night (IR) frame still to pin after dark.
+- **2026-12-01: lighting fix.** Evaluation set `eval/cases.json` (Frigate segments replayed at
+  true times by `python -m birdbox_watcher.evaluate`): 6 real finger visits, 3 lighting clusters.
+  Old detector: 5-6/6 found, 11 false. Signals tried: exposure jump size (rejected: a bird
+  dims the box by day, so it would reject real birds), saturated pixels and darker/brighter
+  (no separation). Kept, each for a physical reason: **sustained movement** (an animal moves
+  >= 0.8 s, an exposure step is one frame), **IR switch window** (+/-10 s, the camera ramps
+  exposure around a switch), **unsettled light** (2+ switches in the previous 10 min). New kind
+  `lighting`. Result: **6/6 kept, 0 false.** Indoor cases only: add outdoor ones as they come.
 - **Next:** indoor soak review (2026-11-30); when the box is hung: bump `BIRDBOX_MOUNT`, redraw regions and
   Frigate zones from pinned day + IR frames, set Frigate's birdbox clip retention to the season.
   Later: Discord digest (`#birdbox`), Grafana dashboard, public page + actogram, stage proposals.

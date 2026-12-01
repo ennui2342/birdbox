@@ -20,15 +20,9 @@ def frames(path):
 
 def episodes(path, regions):
     meas, det = Measurer(masks(regions, W, H)), EpisodeDetector()
-    t = 0.0
     for t_i, f in enumerate(frames(path)):
-        t = t_i / FPS
-        if (e := det.feed(t, meas.frame(f))):
-            yield e
-    if det.cur:  # flush an episode still open at the end of the file
-        if (e := det.feed(t + 60, {"entrance": 0, "floor": 0, "walls": 0,
-                                   "brightness": det.cur.brightness[-1], "saturation": 50})):
-            yield e
+        yield from det.feed(t_i / FPS, meas.frame(f))
+    yield from det.flush()
 
 
 if __name__ == "__main__":

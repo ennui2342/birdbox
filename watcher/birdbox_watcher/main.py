@@ -32,7 +32,7 @@ class LowResWork:
 
     def __call__(self, t, frame):
         m = self.meas.frame(frame)
-        if (e := self.det.feed(t, m)):
+        for e in self.det.feed(t, m):
             self.q.put(("episode", e))
         if (self.det.cur is not None) != self.active:
             self.active = not self.active

@@ -2,12 +2,25 @@
 
 An episode starts when any region's activity crosses START and ends after QUIET_SECONDS
 with every region below QUIET. Kinds:
-  box      the whole picture changed: walls lit up, or a colour/IR switch (lid opened,
-           dawn/dusk). Never a visit. Brightness is NOT a box signal: by day the entrance
-           hole is the light source, so a bird in it dims the box by 15-35% (tested).
-  entrance activity led by the entrance hole: a visit (direction is decided later, from
-           occupancy).
-  inside   led by the floor, with the hole quiet: movement inside the box.
+  box       the whole picture changed: walls lit up, or a colour/IR switch inside the
+            episode (lid opened, dawn/dusk). Never a visit. Brightness is NOT a box signal:
+            by day the entrance hole is the light source, so a bird in it dims the box by
+            15-35% (tested).
+  entrance  a visit: activity led by the entrance hole, with sustained movement there.
+  lighting  entrance-led but not a visit: no sustained movement (an auto-exposure step
+            changes the bright hole for a single frame; an animal moves for 0.8 s or more),
+            or within IR_WINDOW seconds of a colour/IR switch (the camera ramps exposure
+            around a switch), or while the light is unsettled: FLAP_SWITCHES or more switches
+            in the previous FLAP_SECONDS (light at the camera's threshold, it flaps between
+            colour and IR). Kept, never counted.
+  inside    led by the floor, with the hole quiet: movement inside the box.
+
+Lighting rules from the 2026-12-01 evaluation (eval/cases.json): 6/6 finger visits kept,
+the indoor soak's false visits rejected. All thresholds are provisional: retune on
+labelled outdoor footage.
+
+Episodes are released DELAY seconds after they end, so an IR switch just after an entrance
+episode can still veto it.
 """
 from dataclasses import dataclass, field
 
@@ -15,12 +28,13 @@ REGIONS = ("entrance", "floor", "walls")
 START = 0.05
 QUIET = 0.02
 QUIET_SECONDS = 2.0
-BOX_WALLS = 0.10        # walls this active means the whole box changed
-IR_SATURATION = 8.0     # mean saturation below this: camera is in IR mode
 MIN_SECONDS = 0.5       # shorter blips are dropped (camera settling, codec noise)
-
-# All thresholds are provisional: set from one indoor hand test (2026-11-29). Retune on
-# labelled real footage before trusting counts.
+BOX_WALLS = 0.10        # walls this active means the whole box changed
+IR_ON, IR_OFF = 8.0, 12.0   # saturation hysteresis: below IR_ON = IR mode, above IR_OFF = colour
+MIN_RUN = 4             # consecutive frames of entrance activity a visit needs (0.8 s at 5 fps)
+IR_WINDOW = 10.0        # seconds either side of a colour/IR switch in which entrance = lighting
+FLAP_SWITCHES, FLAP_SECONDS = 2, 600   # this many switches in this long before = unsettled light
+DELAY = IR_WINDOW + 1.0
 
 
 @dataclass
@@ -31,13 +45,17 @@ class Episode:
     first: str = ""          # region that crossed START first
     brightness: list = field(default_factory=list)
     ir: set = field(default_factory=set)
+    run: int = 0             # current run of frames with entrance activity
+    longest_run: int = 0
     kind: str = ""
 
-    def classify(self):
+    def classify(self, ir_switches=()):
         if self.peak["walls"] >= BOX_WALLS or len(self.ir) > 1:
             self.kind = "box"
         elif self.first == "entrance" or self.peak["entrance"] >= self.peak["floor"]:
-            self.kind = "entrance"
+            near_switch = any(self.start - IR_WINDOW <= s <= self.end + IR_WINDOW for s in ir_switches)
+            unsettled = sum(1 for s in ir_switches if self.start - FLAP_SECONDS <= s <= self.start) >= FLAP_SWITCHES
+            self.kind = "lighting" if self.longest_run < MIN_RUN or near_switch or unsettled else "entrance"
         else:
             self.kind = "inside"
         return self
@@ -47,27 +65,61 @@ class EpisodeDetector:
     def __init__(self):
         self.cur = None
         self.last_active = 0.0
+        self.ir_state = None
+        self.ir_switches = []    # times the camera switched colour <-> IR
+        self.held = []           # finished episodes waiting DELAY before release
+
+    def _ir(self, t, saturation):
+        state = self.ir_state
+        if state is None:
+            self.ir_state = saturation < IR_ON
+        elif not state and saturation < IR_ON:
+            self.ir_state = True
+        elif state and saturation > IR_OFF:
+            self.ir_state = False
+        if state is not None and self.ir_state != state:
+            self.ir_switches.append(t)
+        self.ir_switches = [s for s in self.ir_switches if s > t - 3600]
 
     def feed(self, t, m):
-        """t: seconds, m: measurement dict. Returns a finished Episode or None."""
-        if "entrance" not in m:  # first frame has no diff yet
-            return None
+        """t: seconds, m: measurement dict. Returns finished episodes ready for release."""
+        out = []
+        if "entrance" in m:  # first frame has no diff yet
+            self._ir(t, m["saturation"])
+            self._episode(t, m)
+        for e in [e for e in self.held if t >= e.end + DELAY]:
+            self.held.remove(e)
+            out.append(e.classify(self.ir_switches))
+        return out
+
+    def flush(self):
+        """Release everything (end of a replay)."""
+        if self.cur is not None and self.last_active - self.cur.start >= MIN_SECONDS:
+            self.cur.end = self.last_active
+            self.held.append(self.cur)
+        self.cur = None
+        out = [e.classify(self.ir_switches) for e in self.held]
+        self.held = []
+        return out
+
+    def _episode(self, t, m):
         active = [r for r in REGIONS if m[r] >= START]
         if self.cur is None:
             if not active:
-                return None
+                return
             self.cur = Episode(start=t, first=max(active, key=lambda r: m[r]))
+            self.last_active = t
         e = self.cur
         for r in REGIONS:
             e.peak[r] = max(e.peak[r], m[r])
         e.brightness.append(m["brightness"])
-        e.ir.add(m["saturation"] < IR_SATURATION)
+        e.ir.add(m["saturation"] < IR_ON)
+        e.run = e.run + 1 if m["entrance"] >= START else 0
+        e.longest_run = max(e.longest_run, e.run)
         if any(m[r] >= QUIET for r in REGIONS):
             self.last_active = t
         if t - self.last_active >= QUIET_SECONDS:
             e.end = self.last_active
             self.cur = None
-            if e.end - e.start < MIN_SECONDS:
-                return None
-            return e.classify()
-        return None
+            if e.end - e.start >= MIN_SECONDS:
+                self.held.append(e)

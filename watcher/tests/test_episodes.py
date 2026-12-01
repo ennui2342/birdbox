@@ -6,12 +6,10 @@ def run(frames, fps=5):
     det, out, t = EpisodeDetector(), [], 0.0
     for i, m in enumerate(frames):
         t = i / fps
-        if (e := det.feed(t, m)):
-            out.append(e)
+        out += det.feed(t, m)
     for j in range(1, 20):  # quiet tail to close any open episode
-        if (e := det.feed(t + j / fps, quiet())):
-            out.append(e)
-    return out
+        out += det.feed(t + j / fps, quiet())
+    return out + det.flush()
 
 
 def quiet(brightness=115.0, saturation=78.0):
@@ -36,9 +34,29 @@ def test_walls_lighting_up_is_box():
 
 
 def test_ir_switch_is_box():
-    frames = burst(10) + burst(3, walls=0.06, saturation=78) + burst(3, walls=0.06, saturation=2) + burst(20)
+    frames = burst(10) + burst(3, walls=0.06, saturation=78) + burst(3, walls=0.06, saturation=2) + burst(20, saturation=2)
     (e,) = run(frames)
     assert e.kind == "box"
+
+
+def test_single_frame_steps_are_lighting():
+    # Auto-exposure steps: one active frame at a time at the bright hole, no sustained movement.
+    step = burst(1, entrance=0.6) + burst(3, entrance=0.01)
+    frames = burst(10) + step * 4 + burst(20)
+    (e,) = run(frames)
+    assert e.kind == "lighting"
+
+
+def test_entrance_activity_next_to_an_ir_switch_is_lighting():
+    # Sustained entrance activity, but the camera switches to IR 5 s later.
+    frames = burst(10) + burst(10, entrance=0.6) + burst(25) + burst(30, saturation=2)
+    kinds = [e.kind for e in run(frames)]
+    assert kinds == ["lighting"]
+
+
+def test_visit_far_from_ir_switch_is_entrance():
+    frames = burst(10) + burst(10, entrance=0.6) + burst(150) + burst(30, saturation=2)
+    assert [e.kind for e in run(frames)] == ["entrance"]
 
 
 def test_two_visits_split_by_quiet_gap():
@@ -56,3 +74,10 @@ def test_floor_led_movement_is_inside():
     frames = burst(10) + burst(10, floor=0.4, entrance=0.02) + burst(20)
     (e,) = run(frames)
     assert e.kind == "inside"
+
+
+def test_entrance_while_camera_flaps_is_lighting():
+    # Two colour/IR switches in the last few minutes, then sustained entrance activity.
+    flap = burst(30, saturation=2) + burst(30, saturation=78)
+    frames = burst(10) + flap + burst(200) + burst(10, entrance=0.6) + burst(20)
+    assert [e.kind for e in run(frames)] == ["lighting"]
