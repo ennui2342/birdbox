@@ -189,6 +189,16 @@ as a new mount epoch.
   >= 0.8 s, an exposure step is one frame), **IR switch window** (+/-10 s, the camera ramps
   exposure around a switch), **unsettled light** (2+ switches in the previous 10 min). New kind
   `lighting`. Result: **6/6 kept, 0 false.** Indoor cases only: add outdoor ones as they come.
+- **2026-12-05: first birds + 3.5-day outdoor review.** Blue tits peeking at the hole 09:24-09:32
+  (head at the rim, never entering). Detector `.7`: 8 visits counted, all real; 3 real peeks
+  (0.6-1.6 s) rejected as `lighting` by MIN_RUN=4; zero false visits in 3.5 outdoor days. Fix:
+  MIN_RUN 3 (0.6 s) plus **brightness-jump events** (overall brightness x2.5 within 1 s = the IR
+  LEDs toggling, treated like an IR switch), which keeps the indoor "camera tried day mode"
+  blackout rejected. Eval with the new `peeks` case: **17/17 real visits, 0 false.** Labels:
+  13 visit-false, 8 visit-real, 3 visit-missed. Outdoors the camera switches exactly twice a day
+  (dawn 07:39-07:45, dusk 15:50-16:03), no flapping. Continuity: 92/92 full hours; one stream
+  blip (2 Dec 22:38, cause unknown, self-healed in 17 s). Storage: NAS ~215 MB/day (audio ~120),
+  Frigate ~16 MB/day on quiet days. Memory 200-235 MB flat, CPU 0.32.
 - **Build order (agreed 2026-12-01):** detector proven on 2-3 outdoor days -> daily renderer on
   the cluster (timelapse, actogram row + season actogram, daily nest frame, best moments/clips,
   all to the NAS) -> `#birdbox` daily digest + Grafana dashboard -> public zephyr tab in January,

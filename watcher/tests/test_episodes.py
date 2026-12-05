@@ -40,8 +40,8 @@ def test_ir_switch_is_box():
 
 
 def test_single_frame_steps_are_lighting():
-    # Auto-exposure steps: one active frame at a time at the bright hole, no sustained movement.
-    step = burst(1, entrance=0.6) + burst(3, entrance=0.01)
+    # Auto-exposure steps: one or two active frames at a time at the bright hole.
+    step = burst(2, entrance=0.6) + burst(3, entrance=0.01)
     frames = burst(10) + step * 4 + burst(20)
     (e,) = run(frames)
     assert e.kind == "lighting"
@@ -81,3 +81,21 @@ def test_entrance_while_camera_flaps_is_lighting():
     flap = burst(30, saturation=2) + burst(30, saturation=78)
     frames = burst(10) + flap + burst(200) + burst(10, entrance=0.6) + burst(20)
     assert [e.kind for e in run(frames)] == ["lighting"]
+
+
+def test_brief_peek_is_a_visit():
+    # A blue tit's head at the rim for 0.6 s (2026-12-05: real peeks were this short).
+    frames = burst(10) + burst(3, entrance=0.4) + burst(20)
+    assert [e.kind for e in run(frames)] == ["entrance"]
+
+
+def test_entrance_next_to_a_blackout_is_lighting():
+    # The camera's IR LEDs went off (box black, brightness 115 -> 20) 4 s after hole activity.
+    frames = burst(10) + burst(5, entrance=0.5) + burst(20) + burst(10, brightness=20, walls=0.8) + burst(30, brightness=20)
+    assert "entrance" not in [e.kind for e in run(frames)]
+
+
+def test_bird_dimming_the_box_is_not_a_blackout():
+    # By day a bird in the hole dims the whole box ~35%: still a visit.
+    frames = burst(10) + burst(6, entrance=0.6, brightness=75) + burst(20)
+    assert [e.kind for e in run(frames)] == ["entrance"]
