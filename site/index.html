@@ -28,8 +28,12 @@
   .now figcaption { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
                     padding: 10px 16px; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
   .side { display: grid; gap: 16px; }
-  .acto .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .acto svg { width: 100%; min-width: 720px; height: auto; display: block; }
+  .acto .frame { display: flex; align-items: flex-start; }
+  .acto .labels { flex: none; width: 82px; position: relative; }
+  .acto .labels span { position: absolute; left: 0; color: var(--muted); font-size: .78rem;
+                       white-space: nowrap; display: flex; align-items: center; }
+  .acto .scroll { flex: 1; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .acto .scroll svg { width: 100%; min-width: 640px; height: auto; display: block; }
   .acto .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: .85rem; margin-top: 10px; }
   .acto .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
   .films { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 16px; }
@@ -86,7 +90,8 @@
 
   <section class="card acto wide" aria-label="The season">
     <h2>The season <small>one row per day, midnight to midnight</small></h2>
-    <div class="scroll" id="acto"><div class="empty">Loading&hellip;</div></div>
+    <div class="frame"><div class="labels" id="acto-labels"></div>
+      <div class="scroll" id="acto"><div class="empty">Loading&hellip;</div></div></div>
     <div class="legend">
       <span><i style="background:#1c1f4a"></i>Night (the camera is on infrared)</span>
       <span><i style="background:#3a4f7a"></i>Day</span>
@@ -162,33 +167,51 @@
   }
 
   function actogram(season) {
-    var rows = season.rows || [], H = 22, G = 6, L = 120, W = 1440, top = 26;
-    var h = top + rows.length * H + 4;
-    var s = ['<svg viewBox="0 0 ' + (L + W) + ' ' + h + '" role="img" aria-label="Activity by time of day, one row per day">'];
+    // Two SVGs with the same row geometry: the date labels stay put, the 24-hour chart
+    // scrolls sideways on narrow screens (and opens centred on midday).
+    var rows = season.rows || [], W = 1440, P = 30;
+    if (!rows.length) { $("acto").innerHTML = '<div class="empty">No days yet.</div>'; return; }
+    // Pick the row height for the actual drawing scale, so rows stay ~20 px tall on a
+    // phone (where the chart is narrow) as well as on a wide screen.
+    var avail = Math.max($("acto").clientWidth, 640), k0 = avail / (W + 2 * P);
+    var H = Math.max(22, Math.ceil(20 / k0)), G = Math.round(H * 0.27), F = Math.round(12 / k0);
+    var top = Math.round(F * 1.6), h = top + rows.length * H + 4;
+    var s = ['<svg viewBox="0 0 ' + (W + 2 * P) + ' ' + h + '" role="img" aria-label="Activity by time of day, one row per day">'];
     for (var hr = 0; hr <= 24; hr += 3) {
-      var x = L + hr * 60;
+      var x = P + hr * 60;
       s.push('<line x1="' + x + '" y1="' + (top - 4) + '" x2="' + x + '" y2="' + (h - 4) + '" stroke="#22304d" stroke-width="1"/>');
-      s.push('<text x="' + x + '" y="16" fill="#8d9ab3" font-size="17" text-anchor="' + (hr === 24 ? "end" : hr === 0 ? "start" : "middle") + '">' + (hr < 10 ? "0" : "") + hr + ':00</text>');
+      s.push('<text x="' + x + '" y="' + F + '" fill="#8d9ab3" font-size="' + F + '" text-anchor="middle">' + (hr < 10 ? "0" : "") + hr + ':00</text>');
     }
     rows.forEach(function (r, i) {
       var y = top + i * H;
-      s.push('<text x="0" y="' + (y + H - G - 2) + '" fill="#8d9ab3" font-size="16">' + dayName(r.date) + '</text>');
       (r.known || [[0, 1440]]).forEach(function (k) {
-        s.push('<rect x="' + (L + k[0]) + '" y="' + y + '" width="' + (k[1] - k[0]) + '" height="' + (H - G) + '" fill="#3a4f7a"/>');
+        s.push('<rect x="' + (P + k[0]) + '" y="' + y + '" width="' + (k[1] - k[0]) + '" height="' + (H - G) + '" fill="#3a4f7a"/>');
       });
       (r.night || []).forEach(function (n) {
-        s.push('<rect x="' + (L + n[0]) + '" y="' + y + '" width="' + (n[1] - n[0]) + '" height="' + (H - G) + '" fill="#1c1f4a"/>');
+        s.push('<rect x="' + (P + n[0]) + '" y="' + y + '" width="' + (n[1] - n[0]) + '" height="' + (H - G) + '" fill="#1c1f4a"/>');
       });
       (r.inside || []).forEach(function (m) {
-        s.push('<rect x="' + (L + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#7fb2ff"/>');
+        s.push('<rect x="' + (P + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#7fb2ff"/>');
       });
       (r.visits || []).forEach(function (m) {
-        s.push('<rect x="' + (L + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#f2b45c"><title>' +
+        s.push('<rect x="' + (P + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#f2b45c"><title>' +
                dayName(r.date) + " " + Math.floor(m / 60) + ":" + ("0" + Math.floor(m % 60)).slice(-2) + '</title></rect>');
       });
     });
     s.push('</svg>');
-    $("acto").innerHTML = rows.length ? s.join("") : '<div class="empty">No days yet.</div>';
+    var box = $("acto");
+    box.innerHTML = s.join("");
+    var svg = box.querySelector("svg");
+    // Date labels as text, placed at the chart's actual rendered row positions.
+    var k = svg.getBoundingClientRect().width / (W + 2 * P), labels = $("acto-labels");
+    labels.style.height = (h * k) + "px";
+    labels.innerHTML = rows.map(function (r, i) {
+      return '<span style="top:' + ((top + i * H) * k) + 'px;height:' + ((H - G) * k) + 'px">' + dayName(r.date) + '</span>';
+    }).join("");
+    if (svg && box.scrollWidth > box.clientWidth) {
+      var noon = svg.getBoundingClientRect().width * (P + 720) / (W + 2 * P);
+      box.scrollLeft = Math.max(0, noon - box.clientWidth / 2);
+    }
   }
 
   function showDay(iso) {
