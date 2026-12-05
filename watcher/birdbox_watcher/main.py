@@ -28,7 +28,7 @@ class LowResWork:
     """Runs in the low-res reader thread: CPU work only, results go to the queue."""
     def __init__(self, q):
         self.q, self.meas, self.det = q, Measurer(masks(C.REGIONS, C.W, C.H)), EpisodeDetector()
-        self.sec, self.acc, self.last_minute, self.active = None, defaultdict(list), 0.0, False
+        self.sec, self.acc, self.active = None, defaultdict(list), False
 
     def __call__(self, t, frame):
         m = self.meas.frame(frame)
@@ -37,9 +37,6 @@ class LowResWork:
         if (self.det.cur is not None) != self.active:
             self.active = not self.active
             self.q.put(("active", self.active))
-        if t - self.last_minute >= C.MINUTE_FRAME_EVERY:
-            self.last_minute = t
-            self.q.put(("minute", t, cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()))
         s = int(t)
         if self.sec is not None and s != self.sec and self.acc.get("entrance"):
             a = self.acc
@@ -51,6 +48,14 @@ class LowResWork:
         self.sec = s
         for k, v in m.items():
             self.acc[k].append(v)
+
+
+def portrait(jpg):
+    """Centred portrait crop of a 1080p keyframe (hole + floor) for the timelapse."""
+    import numpy as np
+    img = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+    crop = img[:, C.CROP_X:C.CROP_X + C.CROP_W]
+    return cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
 
 
 def iso(t):
@@ -74,7 +79,7 @@ def main():
         r.start()
 
     pending = []            # (save_after, episode, episode_id): visit stills to save once padded
-    last_still, last_flush, day = time.time(), time.time(), None
+    last_still, last_flush, last_minute, day = time.time(), time.time(), 0.0, None
     visits = pg.visits_today(C.TZ)
     mq.pub("visits_today", visits)
     mq.pub("activity", "OFF")
@@ -96,8 +101,6 @@ def main():
                 influx.point("activity", t, ir=a["saturation"] < 8.0, **a)
             elif kind == "audio":
                 influx.point("audio", ev[1], dbfs=ev[2])
-            elif kind == "minute":
-                files.minute(ev[1], ev[2])
             elif kind == "active":
                 mq.pub("activity", "ON" if ev[1] else "OFF")
             elif kind == "episode":
@@ -116,6 +119,10 @@ def main():
             _, e, eid = item
             for t, jpg in keyframes.between(e.start - C.VISIT_PAD, e.end + C.VISIT_PAD):
                 pg.still(t, "visit", files.still(t, f"visit-{e.kind}", jpg), eid)
+
+        if now - last_minute >= C.MINUTE_FRAME_EVERY and (k := keyframes.latest()):
+            last_minute = now
+            files.minute(k[0], portrait(k[1]))
 
         if now - last_still >= C.STILL_EVERY and (k := keyframes.latest()):
             last_still = now

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nest box · Zephyr</title>
+<meta name="description" content="A blue tit nest box near Cambridge, UK: who visits, day by day, and the story of the breeding season.">
+<meta name="color-scheme" content="dark">
+<!--
+  Nest box tab of zephyr.ecafe.org, served at /nestbox/. Source of truth:
+  ~/projects/birdbox/site/ (github.com/ennui2342/birdbox); deployed as a
+  configMapGenerator in the k8s repo's birdbox/ and served by birdbox-web, which
+  the allsky nginx proxies at /nestbox/. Data files (today.json, season.json,
+  days.json, days/<date>/..., latest.jpg, season-nest.mp4) are written every
+  15 min by the birdbox renderer; all URLs below are relative to /nestbox/.
+  Shared site bar and building blocks come from /_site/. No live stream (the
+  camera has no working auth); no external scripts, fonts or trackers.
+-->
+<link rel="stylesheet" href="/_site/zephyr.css">
+<script src="/_site/nav.js" defer></script>
+<style>
+  .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .now { padding: 0; overflow: hidden; }
+  .now figure { margin: 0; background: #000; }
+  .now img { display: block; margin: 0 auto; height: min(72vh, 760px); width: auto; max-width: 100%;
+             aspect-ratio: 608 / 1080; object-fit: cover; }
+  .now figcaption { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+                    padding: 10px 16px; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
+  .side { display: grid; gap: 16px; }
+  .acto .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .acto svg { width: 100%; min-width: 720px; height: auto; display: block; }
+  .acto .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  .acto .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .films { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 16px; }
+  video { display: block; margin: 0 auto; height: min(70vh, 640px); width: auto; max-width: 100%;
+          border-radius: 10px; background: #000; aspect-ratio: 9 / 16; object-fit: cover; }
+  .clips video { height: auto; width: 100%; }
+  .clips { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .clips figure { margin: 0; }
+  .clips figcaption { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+  .seg { margin-bottom: 10px; flex-wrap: wrap; }
+  .explain { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 16px; }
+  .explain p { margin: 0; color: var(--muted); }
+  .explain h3 { margin: 0 0 6px; font-size: 1rem; }
+  .wide { margin-top: 16px; }
+</style>
+</head>
+<body>
+<nav id="zs-nav" class="zs-nav" data-current="nestbox" aria-label="Site"></nav>
+<div class="wrap">
+  <header class="zs-header">
+    <div>
+      <h1>Nest box</h1>
+      <p>A blue tit box in a garden near Cambridge, UK &middot; the season, day by day</p>
+    </div>
+    <span class="badge"><span class="dot" id="live-dot"></span><span id="status-text">Connecting&hellip;</span></span>
+  </header>
+
+  <div class="grid">
+    <section class="card now" aria-label="Inside the box now">
+      <figure>
+        <img id="latest" alt="Inside the nest box, looking down: the entrance hole at the top, the floor below">
+        <figcaption><span id="latest-time">&nbsp;</span><span>Refreshes every 5 minutes</span></figcaption>
+      </figure>
+    </section>
+
+    <div class="side">
+      <section class="card" aria-label="Today">
+        <h2>Today</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Visits</div><div class="v" id="visits">&ndash;</div><div class="s" id="visits-s">&nbsp;</div></div>
+          <div class="stat"><div class="k">Last visit</div><div class="v" id="last">&ndash;</div><div class="s" id="first">&nbsp;</div></div>
+          <div class="stat"><div class="k">Past 7 days</div><div class="v" id="week">&ndash;</div><div class="s">visits</div></div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Latest day">
+        <h2>Latest day <small id="day-label"></small></h2>
+        <div class="seg" id="day-picker" role="group" aria-label="Choose a day"></div>
+        <video id="day-timelapse" controls muted playsinline preload="none"></video>
+        <p class="muted" id="day-text" style="margin:10px 0 0">&nbsp;</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card acto wide" aria-label="The season">
+    <h2>The season <small>one row per day, midnight to midnight</small></h2>
+    <div class="scroll" id="acto"><div class="empty">Loading&hellip;</div></div>
+    <div class="legend">
+      <span><i style="background:#1c1f4a"></i>Night (the camera is on infrared)</span>
+      <span><i style="background:#3a4f7a"></i>Day</span>
+      <span><i style="background:var(--accent)"></i>Visit at the hole</span>
+      <span><i style="background:var(--accent-2)"></i>Movement inside</span>
+    </div>
+  </section>
+
+  <div class="films">
+    <section class="card" aria-label="Best moments">
+      <h2>Best moments <small id="clips-label"></small></h2>
+      <div class="clips" id="clips"><div class="empty">No visits that day.</div></div>
+    </section>
+    <section class="card" aria-label="The nest, day by day">
+      <h2>The nest, day by day</h2>
+      <video id="nest-film" controls muted playsinline loop preload="none" hidden></video>
+      <div class="empty" id="nest-empty">One frame a day, birds removed: the film builds as the nest does.</div>
+    </section>
+  </div>
+
+  <div class="explain">
+    <section class="card">
+      <h3>What you're seeing</h3>
+      <p>A camera in the roof of the box looks straight down: the entrance hole at the top of the picture, the floor below. At dusk it switches to infrared, so night pictures are black and white.</p>
+    </section>
+    <section class="card">
+      <h3>Counting visits</h3>
+      <p>Software watches the hole and the floor for movement, and ignores the camera's own light changes. A visit is a bird at the hole, whether it peeks in or goes inside.</p>
+    </section>
+    <section class="card">
+      <h3>The season</h3>
+      <p>Blue tits prospect boxes through the winter, build from about March, and raise one brood. Each row of the chart above is a day, so the season's shape builds up row by row.</p>
+    </section>
+  </div>
+
+  <footer class="zs-footer">
+    <span>Pictures are delayed by up to 15 minutes; there is no live stream.</span>
+    <span>Stills, films and counts are kept for the whole season.</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function get(url) {
+    return fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function dayName(iso) {
+    var d = new Date(iso + "T12:00:00");
+    return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  }
+  function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+
+  function today() {
+    get("today.json").then(function (t) {
+      var age = (Date.now() - new Date(t.updated).getTime()) / 60000;
+      $("live-dot").className = "dot " + (age < 40 ? "live" : "stale");
+      $("status-text").textContent = age < 40 ? "Updated " + new Date(t.updated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+                                              : "Not updated for " + Math.round(age) + " min";
+      $("visits").textContent = t.visits + (t.inside ? " +" + t.inside : "");
+      $("visits-s").textContent = t.inside ? "at the hole, + inside" : "at the hole";
+      $("last").textContent = t.last_visit || "–";
+      $("first").textContent = t.first_visit ? "first " + t.first_visit : "none yet";
+      $("week").textContent = t.visits_7d;
+      $("latest").src = "latest.jpg?t=" + Date.now();
+      if (t.latest_still) $("latest-time").textContent = "Inside the box at " +
+        new Date(t.latest_still).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    }).catch(function () {
+      $("live-dot").className = "dot stale"; $("status-text").textContent = "No data";
+    });
+  }
+
+  function actogram(season) {
+    var rows = season.rows || [], H = 22, G = 6, L = 120, W = 1440, top = 26;
+    var h = top + rows.length * H + 4;
+    var s = ['<svg viewBox="0 0 ' + (L + W) + ' ' + h + '" role="img" aria-label="Activity by time of day, one row per day">'];
+    for (var hr = 0; hr <= 24; hr += 3) {
+      var x = L + hr * 60;
+      s.push('<line x1="' + x + '" y1="' + (top - 4) + '" x2="' + x + '" y2="' + (h - 4) + '" stroke="#22304d" stroke-width="1"/>');
+      s.push('<text x="' + x + '" y="16" fill="#8d9ab3" font-size="17" text-anchor="' + (hr === 24 ? "end" : hr === 0 ? "start" : "middle") + '">' + (hr < 10 ? "0" : "") + hr + ':00</text>');
+    }
+    rows.forEach(function (r, i) {
+      var y = top + i * H;
+      s.push('<text x="0" y="' + (y + H - G - 2) + '" fill="#8d9ab3" font-size="16">' + dayName(r.date) + '</text>');
+      (r.known || [[0, 1440]]).forEach(function (k) {
+        s.push('<rect x="' + (L + k[0]) + '" y="' + y + '" width="' + (k[1] - k[0]) + '" height="' + (H - G) + '" fill="#3a4f7a"/>');
+      });
+      (r.night || []).forEach(function (n) {
+        s.push('<rect x="' + (L + n[0]) + '" y="' + y + '" width="' + (n[1] - n[0]) + '" height="' + (H - G) + '" fill="#1c1f4a"/>');
+      });
+      (r.inside || []).forEach(function (m) {
+        s.push('<rect x="' + (L + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#7fb2ff"/>');
+      });
+      (r.visits || []).forEach(function (m) {
+        s.push('<rect x="' + (L + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#f2b45c"><title>' +
+               dayName(r.date) + " " + Math.floor(m / 60) + ":" + ("0" + Math.floor(m % 60)).slice(-2) + '</title></rect>');
+      });
+    });
+    s.push('</svg>');
+    $("acto").innerHTML = rows.length ? s.join("") : '<div class="empty">No days yet.</div>';
+  }
+
+  function showDay(iso) {
+    get("days/" + iso + "/summary.json").then(function (d) {
+      $("day-label").textContent = dayName(iso);
+      var v = $("day-timelapse");
+      v.hidden = !d.timelapse;
+      if (d.timelapse) { v.src = "days/" + iso + "/timelapse.mp4"; v.poster = d.nest ? "days/" + iso + "/nest.jpg" : ""; }
+      var bits = [plural(d.visits, "visit")];
+      if (d.inside) bits.push(d.inside + " inside");
+      if (d.first_visit) bits.push(d.first_visit === d.last_visit ? "at " + d.first_visit : d.first_visit + "–" + d.last_visit);
+      if (d.light && d.light.length === 2) bits.push("daylight " + d.light[0] + "–" + d.light[1]);
+      $("day-text").textContent = "The whole day, sped up: " + bits.join(" · ") + ".";
+      $("clips-label").textContent = dayName(iso);
+      var c = $("clips");
+      if (!d.clips || !d.clips.length) { c.innerHTML = '<div class="empty">No visits that day.</div>'; return; }
+      c.innerHTML = d.clips.map(function (k) {
+        var base = "days/" + iso + "/clip-" + k.n;
+        return '<figure><video controls playsinline preload="none" poster="' + base + '.jpg" src="' + base + '.mp4"></video>' +
+               '<figcaption>' + k.time + ' · ' + (k.kind === "inside" ? "inside" : "at the hole") + ' · ' + k.seconds + ' s</figcaption></figure>';
+      }).join("");
+    });
+  }
+
+  function days() {
+    get("days.json").then(function (j) {
+      var list = (j.days || []).slice(0, 7), p = $("day-picker");
+      p.innerHTML = "";
+      list.forEach(function (iso, i) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = dayName(iso);
+        b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+        b.onclick = function () {
+          Array.prototype.forEach.call(p.children, function (x) { x.setAttribute("aria-pressed", "false"); });
+          b.setAttribute("aria-pressed", "true"); showDay(iso);
+        };
+        p.appendChild(b);
+      });
+      if (list.length) showDay(list[0]);
+      if (j.season_nest) {
+        var f = $("nest-film");
+        f.hidden = false; f.src = "season-nest.mp4"; $("nest-empty").hidden = true;
+        if (list.length) f.poster = "days/" + list[0] + "/nest.jpg";
+      }
+    });
+    get("season.json").then(actogram).catch(function () { $("acto").innerHTML = '<div class="empty">No data yet.</div>'; });
+  }
+
+  today(); days();
+  setInterval(today, 5 * 60 * 1000);
+})();
+</script>
+</body>
+</html>

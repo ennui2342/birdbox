@@ -24,5 +24,8 @@ FPS = 5
 W, H = 640, 360
 STALL_SECONDS = 60          # no frames/audio for this long: exit non-zero (fail loud)
 STILL_EVERY = int(E("BIRDBOX_STILL_EVERY", "300"))   # unconditional 1080p still, seconds
-MINUTE_FRAME_EVERY = int(E("BIRDBOX_MINUTE_EVERY", "60"))  # 360p timelapse frame, seconds
+MINUTE_FRAME_EVERY = int(E("BIRDBOX_MINUTE_EVERY", "60"))  # portrait timelapse frame, seconds
+# Portrait crop of the 1080p frame for everything people look at (x offset, width): the
+# entrance hole and the whole floor. Mount-specific: re-check after a rehang.
+CROP_X, CROP_W = (int(v) for v in E("BIRDBOX_CROP", "656,608").split(","))
 VISIT_PAD = 5               # seconds of 1080p keyframes kept either side of an episode

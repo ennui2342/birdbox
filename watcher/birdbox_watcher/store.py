@@ -11,7 +11,8 @@ log = logging.getLogger(__name__)
 
 class Files:
     """Layout under DATA/mount-N/: stills/YYYY/MM/DD/HHMMSS-<kind>.jpg (1080p),
-    minute/YYYY/MM/DD/HHMM.jpg (360p), audio/YYYYMMDD-HHMMSS.opus."""
+    minute/YYYY/MM/DD/HHMM.jpg (1080p portrait crop; 360p landscape before 2026-12-05),
+    audio/YYYYMMDD-HHMMSS.opus."""
     def __init__(self, root, mount):
         self.root = os.path.join(root, f"mount-{mount}")
         os.makedirs(self.audio_dir, exist_ok=True)
