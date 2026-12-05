@@ -1,17 +1,18 @@
 """The renderer: turns the watcher's data into the public page's files and the #birdbox posts.
 
-Runs every 15 minutes (k8s CronJob). Every run, cheap: public/today.json, public/latest.jpg,
-public/season.json (actogram data) and public/days.json. For each finished day not yet done
-(the first run after midnight, plus a catch-up): the day's portrait timelapse, the nest frame
-(median of the day's daylight frames, so birds vanish), the best clips (fetched from Frigate),
-summary.json, the season construction film, and the #birdbox digest. During the day: one
-"first visit today" post.
+Two modes, two k8s CronJobs (the cluster's SCHEDULE.md: near-live work may run at any hour,
+daily batch work only in the 02:00-05:00 app jobs window):
+  --live     every 15 min, cheap: public/today.json, public/latest.jpg, public/season.json
+             (actogram data), public/days.json, and one "first visit today" #birdbox post.
+  --nightly  02:10 UK: for each finished day not yet done (yesterday, plus a catch-up): the
+             day's portrait timelapse, the nest frame (median of the day's daylight frames, so
+             birds vanish), the best clips (fetched from Frigate), summary.json; the season
+             construction film; and the #birdbox digest for yesterday.
 
 Everything public goes under DATA/public/ (served read-only by birdbox-web as /nestbox/);
 nothing from the raw archive is published. State (what's been posted) is DATA/state/.
 
-  python -m birdbox_watcher.render            # one pass (what the CronJob runs)
-  python -m birdbox_watcher.render --dry-run  # print Discord payloads instead of posting
+  python -m birdbox_watcher.render --live|--nightly [--dry-run]   (--dry-run prints Discord payloads)
 """
 import glob
 import json
@@ -193,7 +194,22 @@ def best_visits(eps, n=BEST_CLIPS):
     return sorted(sorted(vis, key=score, reverse=True)[:n], key=lambda e: e["start"])
 
 
-def clip(e, out_mp4, out_jpg):
+def best_still(conn, e):
+    """The visit still that differs most from the first one (taken before the bird arrived):
+    the moment the bird fills the picture most. Portrait-cropped, or None."""
+    stills = [p for _, p in visit_stills(conn, e["id"])]
+    imgs = [(p, cv2.imread(p)) for p in stills]
+    imgs = [(p, portrait(i)) for p, i in imgs if i is not None]
+    if not imgs:
+        return None
+    base = cv2.cvtColor(cv2.resize(imgs[0][1], (152, 270)), cv2.COLOR_BGR2GRAY).astype(np.int16)
+    def change(img):
+        g = cv2.cvtColor(cv2.resize(img, (152, 270)), cv2.COLOR_BGR2GRAY).astype(np.int16)
+        return float(np.mean(np.abs(g - base)))
+    return max(imgs[1:] or imgs, key=lambda pi: change(pi[1]))[1]
+
+
+def clip(e, out_mp4, out_jpg, poster=None):
     """Fetch the visit's footage from Frigate (1080p + audio), crop to portrait, 720 wide."""
     if not FRIGATE:
         return False
@@ -204,7 +220,10 @@ def clip(e, out_mp4, out_jpg):
         ffmpeg("-i", raw, "-vf", f"crop={C.CROP_W}:1080:{C.CROP_X}:0,scale=-2:1080",
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "48k",
                "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4)
-        ffmpeg("-ss", f"{min(3.0, (b - a) / 2):.1f}", "-i", out_mp4, "-frames:v", "1", "-q:v", "3", out_jpg)
+        if poster is not None:
+            write_jpg(out_jpg, poster)
+        else:
+            ffmpeg("-ss", f"{(b - a) / 2:.1f}", "-i", out_mp4, "-frames:v", "1", "-q:v", "3", out_jpg)
         return True
     except Exception as e2:
         log.warning("clip %s failed: %s", e["id"], e2)
@@ -275,7 +294,7 @@ def actogram_png(rows, out, width=720, row_h=9):
         cv2.putText(img, label, (4, y0 + row_h - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (200, 200, 200), 1, cv2.LINE_AA)
     for hr in range(0, 25, 6):
         x = 70 + int(hr * 60 * sx)
-        cv2.putText(img, f"{hr:02d}", (x - 6, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (200, 200, 200), 1, cv2.LINE_AA)
+        cv2.putText(img, f"{hr:02d}", (x - (14 if hr == 24 else 6), 14), cv2.FONT_HERSHEY_SIMPLEX, 0.35, (200, 200, 200), 1, cv2.LINE_AA)
     write_jpg(out, img, 92)
 
 
@@ -335,7 +354,8 @@ def finish_day(conn, d):
     summ["nest"] = nest_frame(d, frames, ir, os.path.join(out, "nest.jpg"))
     summ["clips"] = []
     for i, e in enumerate(best_visits(eps)):
-        if clip(e, os.path.join(out, f"clip-{i + 1}.mp4"), os.path.join(out, f"clip-{i + 1}.jpg")):
+        if clip(e, os.path.join(out, f"clip-{i + 1}.mp4"), os.path.join(out, f"clip-{i + 1}.jpg"),
+                poster=best_still(conn, e)):
             summ["clips"].append({"n": i + 1, "time": hhmm(e["start"]), "kind": e["kind"],
                                   "seconds": round(e["end"] - e["start"], 1)})
     write_json(os.path.join(out, "summary.json"), summ)
@@ -376,14 +396,10 @@ def first_visit_notice(conn, today, eps):
     if not vis or os.path.exists(marker):
         return
     e = vis[0]
-    stills = visit_stills(conn, e["id"])
-    files = []
-    if stills:
-        mid = stills[len(stills) // 2][1]
-        img = cv2.imread(mid)
-        if img is not None:
-            files = [os.path.join(STATE, "first-visit.jpg")]
-            write_jpg(files[0], portrait(img))
+    files, img = [], best_still(conn, e)
+    if img is not None:
+        files = [os.path.join(STATE, "first-visit.jpg")]
+        write_jpg(files[0], img)
     embed = {"title": f"🐦 First visit today · {hhmm(e['start'])}", "url": PAGE_URL, "color": 0x3B8ED0,
              "description": "Someone's at the nest box." if e["kind"] == "entrance" else "Something's moving inside."}
     if files:
@@ -395,14 +411,18 @@ def first_visit_notice(conn, today, eps):
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    nightly = "--nightly" in sys.argv
+    if not nightly and "--live" not in sys.argv:
+        sys.exit("usage: render --live|--nightly [--dry-run]")
     os.makedirs(PUBLIC, exist_ok=True)
     os.makedirs(STATE, exist_ok=True)
     now = datetime.now(TZ)
-    today = now.date()
+    # Testing only: pretend it's another day (e.g. tomorrow, to finish today).
+    today = date.fromisoformat(os.environ["BIRDBOX_TODAY"]) if os.environ.get("BIRDBOX_TODAY") else now.date()
     with pg() as conn:
-        # Finished days, oldest first (a catch-up window, never before this mount).
+        # Nightly: finished days, oldest first (a catch-up window, never before this mount).
         start = max(MOUNT_SINCE, today - timedelta(days=CATCHUP_DAYS))
-        d, finished = start, False
+        d, finished = (start, False) if nightly else (today, False)
         while d < today:
             summ = finish_day(conn, d)
             finished = finished or summ is not None
@@ -451,7 +471,8 @@ def main():
                        if os.path.exists(os.path.join(p, "summary.json"))), reverse=True)
         write_json(os.path.join(PUBLIC, "days.json"), {"days": days,
                                                        "season_nest": os.path.exists(os.path.join(PUBLIC, "season-nest.mp4"))})
-        first_visit_notice(conn, today, eps)
+        if not nightly:
+            first_visit_notice(conn, today, eps)
 
 
 if __name__ == "__main__":
