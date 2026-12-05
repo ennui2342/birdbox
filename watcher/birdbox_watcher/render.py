@@ -315,8 +315,10 @@ def post(payload, files=()):
                          f"filename=\"{os.path.basename(f)}\"\r\nContent-Type: image/jpeg\r\n\r\n".encode()
                          + fh.read() + b"\r\n")
     body = b"".join(parts) + f"--{boundary}--\r\n".encode()
+    # Discord's Cloudflare front rejects Python's default User-Agent (error 1010, HTTP 403).
     req = urllib.request.Request(DISCORD, data=body, method="POST",
-                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
+                                          "User-Agent": "DiscordBot (https://github.com/ennui2342/birdbox, 1.0)"})
     urllib.request.urlopen(req, timeout=30).read()
 
 
