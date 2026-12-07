@@ -1,5 +1,11 @@
 FROM python:3.13-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# Any change to this line rebuilds the apt layer: CI's layer cache otherwise keeps reusing it
+# while the python:3.13-slim digest is unchanged, so Debian security fixes (here ffmpeg
+# 7.1.6-0+deb13u1: CVE-2026-135736 and 53 HIGH, tm 05683ff2) never reach the image.
+# apt-get upgrade also takes trixie-security fixes the base image doesn't carry yet.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
