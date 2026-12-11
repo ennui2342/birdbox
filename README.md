@@ -35,6 +35,7 @@ python -m birdbox_watcher.main                             # run
 ```
 
 Images: `ghcr.io/ennui2342/birdbox-watcher:1.YYYYMMDD.RUN` (arm64), built on
-push to main.
+push to main, and rebuilt with no layer cache every Wednesday 11:00 UTC
+(same code, current Debian security fixes).
 
 MIT licence.
