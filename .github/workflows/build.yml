@@ -11,6 +11,12 @@ on:
   # The Dependabot merge sweep (dependabot.yml) starts this after merging, since a
   # merge by GITHUB_TOKEN triggers no workflows.
   workflow_dispatch:
+  # Weekly patch rebuild (k8s SECURITY.md "Who updates what", SCHEDULE.md):
+  # Wednesdays 11:00 UTC, inside the weekday 10:00-15:00 UK deploy window and the
+  # day after Dependabot's Tuesday run. Same code, no layer cache, so the
+  # Dockerfile's apt-get upgrade picks up current Debian security fixes.
+  schedule:
+    - cron: "0 11 * * 3"
 
 env:
   IMAGE: ghcr.io/ennui2342/birdbox-watcher
@@ -66,6 +72,9 @@ jobs:
             BIRDBOX_VERSION=${{ steps.tag.outputs.tag }}
           tags: |
             ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+          # The weekly scheduled run ignores the cache (so apt-get upgrade really
+          # runs) but still writes it, refreshing it for the next push build.
+          no-cache: ${{ github.event_name == 'schedule' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -87,6 +96,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TAG: ${{ needs.build.outputs.tag }}
           BRANCH: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
@@ -100,7 +110,9 @@ jobs:
           # 'Deploy-Note:' (global Claude Code instructions). Best effort: if the
           # lookups fail, the notice is sent without it.
           ABOUT=""
-          if [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
+          if [ "$EVENT" = "schedule" ]; then
+            ABOUT="🔁 Weekly patch rebuild: same code, current OS security fixes"
+          elif [ -n "$GH_TOKEN" ] && [ -n "$SHA" ]; then
             MSG=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.message 2>/dev/null || true)
             PR=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] // empty | {n: .number, t: .title, u: .user.login, b: (.body // "")}' 2>/dev/null || true)
             NUM=$(printf '%s' "$PR" | jq -r '.n // empty' 2>/dev/null)
@@ -120,7 +132,7 @@ jobs:
           fi
           if [ "$FAILED" = "true" ]; then
             payload=$(jq -n --arg url "$RUN_URL" --arg br "$BRANCH" \
-              '{embeds:[{title:"❌ birdbox-watcher build failed",description:("Push to `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/birdbox"}}]}')
+              '{embeds:[{title:"❌ birdbox-watcher build failed",description:("Build of `\($br)` failed — no deployment. [View logs](\($url))"),color:15158332,footer:{text:"github.com/ennui2342/birdbox"}}]}')
           else
             payload=$(jq -n --arg tag "$TAG" --arg about "$ABOUT" \
               '{embeds:[{title:"✅ birdbox-watcher deployed",description:((if $about != "" then $about + "\n" else "" end) + "Image tag `\($tag)` pushed — Flux will reconcile shortly."),color:3066993,footer:{text:"github.com/ennui2342/birdbox"}}]}')
