@@ -64,6 +64,14 @@
       "end": "2026-12-05 09:33:00",
       "visits": 11,
       "note": "first real birds: blue tits peeking at the hole (head at the rim, never entering). 11 bouts by eye from stills; 3 were brief (0.6-1.6 s) and the MIN_RUN=4 detector called them lighting"
+    },
+    {
+      "name": "fly",
+      "mount": 2,
+      "start": "2026-12-14 11:21:00",
+      "end": "2026-12-14 11:21:40",
+      "visits": 0,
+      "note": "a fly crawling across the hole's lower-left rim, moving left (Mark saw it; Frigate logged motion 1-2). Peak entrance change ~1% of pixels vs START 5%: never an episode"
     }
   ]
 }
