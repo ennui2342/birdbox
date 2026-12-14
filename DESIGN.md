@@ -221,7 +221,10 @@ as a new mount epoch.
   on the Mac GPU, 2.5-4.3 s per crop) on a grainy IR frame and a moving blue tit: it removes
   compression blocks but recovers no real detail (motion blur + q7 discarded it), and alone is
   barely distinguishable from the original. ESRGAN + our contrast/sharpen is only marginally
-  better than classical alone. **Decision: classical only** (it gives most of the benefit, runs on
+  better than classical alone. A denoised live stream for the lounge TV (Frigate go2rtc
+  `birdbox_clean`, real-time x264 re-encode on the Mac) played briefly on the Chromecast, then kept
+  buffering, so the TV went back to the raw stream the same day (tm `2042d9b9`); cause not
+  investigated, stream left in place unused. **Decision: classical only** (it gives most of the benefit, runs on
   the Pi); not worth shipping frames to the Mac for ~10% more. Revisit for a "photo of the day"
   with a newer (diffusion-based) restoration model, or once better source footage exists. Also: a strong email to Green Feathers asking
   them to stop crippling the non-app stream.
