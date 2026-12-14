@@ -209,6 +209,16 @@ as a new mount epoch.
   **Milestones** post separately (first bird inside, per mount). Every bout posts for now
   (winter prospecting = about one bout a day); tighten if noisy. Hourly cap 6 new messages.
   A fly crawling over the hole rim never even starts an episode (1% of pixels vs 5%).
+- **2026-12-14: image enhancement (the camera's quality is firmware-locked).** The GFIP3's
+  encoder is fixed at H.264 quality 7/100, ~650 kbit/s: no app/ONVIF/VMS path changes it (VMS is
+  older-gen only; ONVIF writes are ignored), and the only real fix is OpenIPC firmware (chip is
+  AK3918EV200, "DONE" in OpenIPC) which we won't flash on the live outdoor camera (brick + IR
+  night-vision risk). So we enhance on OUR side: `enhance.py` (NLM denoise on luma + CLAHE +
+  unsharp; IR frames go greyscale) for stills, and ffmpeg `hqdn3d,unsharp` for the timelapse/clip
+  videos. **Presentation only** (page stills, Discord pictures, timelapses, clips); the archive
+  stills/minute frames stay RAW as training data. Next to explore: AI super-resolution
+  (Real-ESRGAN on the Mac) for the daily hero shots. Also: a strong email to Green Feathers asking
+  them to stop crippling the non-app stream.
 - **Build order (agreed 2026-12-01):** detector proven on 2-3 outdoor days -> daily renderer on
   the cluster (timelapse, actogram row + season actogram, daily nest frame, best moments/clips,
   all to the NAS) -> `#birdbox` daily digest + Grafana dashboard -> public zephyr tab in January,

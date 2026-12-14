@@ -25,6 +25,7 @@ import numpy as np
 
 from . import config as C
 from . import discord
+from .enhance import enhance
 from .episodes import went_in
 from .regions import masks
 
@@ -70,8 +71,8 @@ def write_jpg(path, img):
 
 
 def strip(imgs):
-    """Side by side, each portrait frame 360x640."""
-    return np.hstack([cv2.resize(portrait(i), (360, 640)) for i in imgs])
+    """Side by side, each portrait frame 360x640, enhanced for viewing."""
+    return np.hstack([enhance(cv2.resize(portrait(i), (360, 640))) for i in imgs])
 
 
 # ---------------------------------------------------------------- the notifier
@@ -182,7 +183,7 @@ class Notifier:
         if b.get("best"):
             img = cv2.imread(b["best"])
             if img is not None:
-                write_jpg(out, portrait(img))
+                write_jpg(out, enhance(portrait(img)))
                 return out
         return None
 

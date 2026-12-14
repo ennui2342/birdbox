@@ -33,6 +33,7 @@ import numpy as np
 
 from . import config as C
 from . import discord
+from .enhance import enhance, FFMPEG_VF
 from .episodes import went_in
 
 log = logging.getLogger("render")
@@ -160,7 +161,7 @@ def timelapse(d, frames, out):
         write_jpg(os.path.join(tmpdir, f"{i:05d}.jpg"), portrait(img), 90)
     fps = 24 if len(frames) > 600 else 12
     ffmpeg("-framerate", str(fps), "-pattern_type", "glob", "-i", os.path.join(tmpdir, "*.jpg"),
-           "-vf", "scale=-2:960", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+           "-vf", f"{FFMPEG_VF},scale=-2:960", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", out)
     shutil.rmtree(tmpdir, ignore_errors=True)
     return True
@@ -185,7 +186,7 @@ def nest_frame(d, frames, ir, out):
         return False
     step = max(1, len(day) // 120)           # at most ~120 frames into the median
     med = np.median(np.stack(day[::step]), axis=0).astype(np.uint8)
-    write_jpg(out, cv2.resize(med, (608, 1080), interpolation=cv2.INTER_CUBIC), 90)
+    write_jpg(out, enhance(cv2.resize(med, (608, 1080), interpolation=cv2.INTER_CUBIC), "light"), 90)
     return True
 
 
@@ -219,11 +220,11 @@ def clip(e, out_mp4, out_jpg, poster=None):
     raw = out_mp4 + ".raw.mp4"
     try:
         urllib.request.urlretrieve(f"{FRIGATE}/api/birdbox/start/{a:.2f}/end/{b:.2f}/clip.mp4", raw)
-        ffmpeg("-i", raw, "-vf", f"crop={C.CROP_W}:1080:{C.CROP_X}:0,scale=-2:1080",
+        ffmpeg("-i", raw, "-vf", f"crop={C.CROP_W}:1080:{C.CROP_X}:0,{FFMPEG_VF},scale=-2:1080",
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "48k",
                "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4)
         if poster is not None:
-            write_jpg(out_jpg, poster)
+            write_jpg(out_jpg, enhance(poster))
         else:
             ffmpeg("-ss", f"{(b - a) / 2:.1f}", "-i", out_mp4, "-frames:v", "1", "-q:v", "3", out_jpg)
         return True
@@ -365,7 +366,7 @@ def construction_film():
         for n in nests:
             f.write(f"file '{n}'\nduration 0.5\n")
         f.write(f"file '{nests[-1]}'\n")
-    ffmpeg("-f", "concat", "-safe", "0", "-i", lst, "-vf", "scale=-2:960,fps=12", "-c:v", "libx264",
+    ffmpeg("-f", "concat", "-safe", "0", "-i", lst, "-vf", "unsharp=5:5:0.5:3:3:0.0,scale=-2:960,fps=12", "-c:v", "libx264",
            "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".tmp.mp4")
     os.replace(out + ".tmp.mp4", out)
     os.remove(lst)
@@ -377,7 +378,7 @@ def latest_still(conn):
     if row:
         img = cv2.imread(os.path.join(MOUNT_DIR, row[1]))
         if img is not None:
-            write_jpg(os.path.join(PUBLIC, "latest.jpg"), portrait(img))
+            write_jpg(os.path.join(PUBLIC, "latest.jpg"), enhance(portrait(img)))
             return float(row[0])
     return None
 
