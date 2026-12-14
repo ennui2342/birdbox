@@ -96,7 +96,7 @@
       <span><i style="background:#1c1f4a"></i>Night (the camera is on infrared)</span>
       <span><i style="background:#3a4f7a"></i>Day</span>
       <span><i style="background:var(--accent)"></i>Visit at the hole</span>
-      <span><i style="background:var(--accent-2)"></i>Movement inside</span>
+      <span><i style="background:var(--accent-2)"></i>Went inside</span>
     </div>
   </section>
 
@@ -119,7 +119,7 @@
     </section>
     <section class="card">
       <h3>Counting visits</h3>
-      <p>Software watches the hole and the floor for movement, and ignores the camera's own light changes. A visit is a bird at the hole, whether it peeks in or goes inside.</p>
+      <p>Software watches the hole and the floor for movement, and ignores the camera's own light changes. A visit is a bird at the hole; it "went in" when it gets right inside onto the floor.</p>
     </section>
     <section class="card">
       <h3>The season</h3>
@@ -153,8 +153,8 @@
       $("live-dot").className = "dot " + (age < 40 ? "live" : "stale");
       $("status-text").textContent = age < 40 ? "Updated " + new Date(t.updated).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
                                               : "Not updated for " + Math.round(age) + " min";
-      $("visits").textContent = t.visits + (t.inside ? " +" + t.inside : "");
-      $("visits-s").textContent = t.inside ? "at the hole, + inside" : "at the hole";
+      $("visits").textContent = t.visits + (t.inside || 0);
+      $("visits-s").textContent = t.went_in ? t.went_in + " went in" : "at the hole";
       $("last").textContent = t.last_visit || "–";
       $("first").textContent = t.first_visit ? "first " + t.first_visit : "none yet";
       $("week").textContent = t.visits_7d;
@@ -220,8 +220,8 @@
       var v = $("day-timelapse");
       v.hidden = !d.timelapse;
       if (d.timelapse) { v.src = "days/" + iso + "/timelapse.mp4"; v.poster = d.nest ? "days/" + iso + "/nest.jpg" : ""; }
-      var bits = [plural(d.visits, "visit")];
-      if (d.inside) bits.push(d.inside + " inside");
+      var bits = [plural(d.visits + (d.inside || 0), "visit")];
+      if (d.went_in) bits.push(d.went_in + " went in");
       if (d.first_visit) bits.push(d.first_visit === d.last_visit ? "at " + d.first_visit : d.first_visit + "–" + d.last_visit);
       if (d.light && d.light.length === 2) bits.push("daylight " + d.light[0] + "–" + d.light[1]);
       $("day-text").textContent = "The whole day, sped up: " + bits.join(" · ") + ".";

@@ -199,6 +199,16 @@ as a new mount epoch.
   (dawn 07:39-07:45, dusk 15:50-16:03), no flapping. Continuity: 92/92 full hours; one stream
   blip (2 Dec 22:38, cause unknown, self-healed in 17 s). Storage: NAS ~215 MB/day (audio ~120),
   Frigate ~16 MB/day on quiet days. Memory 200-235 MB flat, CPU 0.32.
+- **2026-12-14: prompt notifications (Mark: Discord should replace the app's notifications).**
+  The watcher posts to `#birdbox` itself (notify.py), ~15-30 s after a visit: **one message per
+  bout** (visits <= 15 min apart), **edited as the bout goes on** (count, span, "went in", and the
+  picture swapped for a better frame). Frames scored by how much of the picture is bird vs the
+  empty box just before, floor weighted x3, blur penalised; a bout where a bird went in shows a
+  strip (arriving, best inside, leaving). **"Went in"** = floor peak >= 0.35 (bird inside 0.66,
+  peeks 0.00, a dangling finger 0.28): on the page, the chart (blue) and the digest.
+  **Milestones** post separately (first bird inside, per mount). Every bout posts for now
+  (winter prospecting = about one bout a day); tighten if noisy. Hourly cap 6 new messages.
+  A fly crawling over the hole rim never even starts an episode (1% of pixels vs 5%).
 - **Build order (agreed 2026-12-01):** detector proven on 2-3 outdoor days -> daily renderer on
   the cluster (timelapse, actogram row + season actogram, daily nest frame, best moments/clips,
   all to the NAS) -> `#birdbox` daily digest + Grafana dashboard -> public zephyr tab in January,

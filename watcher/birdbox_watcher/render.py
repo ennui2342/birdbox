@@ -3,7 +3,8 @@
 Two modes, two k8s CronJobs (the cluster's SCHEDULE.md: near-live work may run at any hour,
 daily batch work only in the 02:00-05:00 app jobs window):
   --live     every 15 min, cheap: public/today.json, public/latest.jpg, public/season.json
-             (actogram data), public/days.json, and one "first visit today" #birdbox post.
+             (actogram data), public/days.json. (Prompt #birdbox visit posts come from the
+             watcher itself: notify.py.)
   --nightly  02:10 UK: for each finished day not yet done (yesterday, plus a catch-up): the
              day's portrait timelapse, the nest frame (median of the day's daylight frames, so
              birds vanish), the best clips (fetched from Frigate), summary.json; the season
@@ -24,7 +25,6 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-import uuid
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -32,6 +32,8 @@ import cv2
 import numpy as np
 
 from . import config as C
+from . import discord
+from .episodes import went_in
 
 log = logging.getLogger("render")
 TZ = ZoneInfo(C.TZ)
@@ -233,6 +235,10 @@ def clip(e, out_mp4, out_jpg, poster=None):
             os.remove(raw)
 
 
+def is_in(e):
+    return went_in(e["kind"], e["floor"])
+
+
 def day_summary(d, eps, ir):
     vis = [e for e in eps if e["kind"] in VISIT_KINDS]
     switches = sorted(m for m in ir if m - 1 in ir and ir[m] != ir[m - 1])
@@ -240,6 +246,7 @@ def day_summary(d, eps, ir):
         "date": d.isoformat(),
         "visits": sum(1 for e in vis if e["kind"] == "entrance"),
         "inside": sum(1 for e in vis if e["kind"] == "inside"),
+        "went_in": sum(1 for e in vis if is_in(e)),
         "first_visit": hhmm(vis[0]["start"]) if vis else None,
         "last_visit": hhmm(vis[-1]["start"]) if vis else None,
         "light": [f"{m // 60:02d}:{m % 60:02d}" for m in switches],
@@ -257,10 +264,10 @@ def actogram_row(d, eps, ir):
             night.append([start, m]); start = None
     if start is not None:
         night.append([start, 1440])
-    def minutes(kind):
+    def minutes(want_in):
         out = []
         for e in eps:
-            if e["kind"] == kind:
+            if e["kind"] in VISIT_KINDS and is_in(e) == want_in:
                 lt = datetime.fromtimestamp(e["start"], TZ)
                 out.append(lt.hour * 60 + lt.minute + round(lt.second / 60, 2))
         return out
@@ -272,7 +279,7 @@ def actogram_row(d, eps, ir):
         if not has and start is not None:
             known.append([start, m]); start = None
     return {"date": d.isoformat(), "night": night, "known": known,
-            "visits": minutes("entrance"), "inside": minutes("inside")}
+            "visits": minutes(False), "inside": minutes(True)}
 
 
 def actogram_png(rows, out, width=720, row_h=9):
@@ -301,31 +308,14 @@ def actogram_png(rows, out, width=720, row_h=9):
 # ---------------------------------------------------------------- Discord
 
 def post(payload, files=()):
-    """Post to the #birdbox webhook with optional image attachments (multipart)."""
-    if DRY_RUN or not DISCORD:
-        log.info("discord %s: %s files=%s", "dry-run" if DRY_RUN else "off",
-                 json.dumps(payload)[:400], [os.path.basename(f) for f in files])
-        return
-    boundary = uuid.uuid4().hex
-    parts = [f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
-             f"Content-Type: application/json\r\n\r\n{json.dumps(payload)}\r\n".encode()]
-    for i, f in enumerate(files):
-        with open(f, "rb") as fh:
-            parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"files[{i}]\"; "
-                         f"filename=\"{os.path.basename(f)}\"\r\nContent-Type: image/jpeg\r\n\r\n".encode()
-                         + fh.read() + b"\r\n")
-    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
-    # Discord's Cloudflare front rejects Python's default User-Agent (error 1010, HTTP 403).
-    req = urllib.request.Request(DISCORD, data=body, method="POST",
-                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                                          "User-Agent": "DiscordBot (https://github.com/ennui2342/birdbox, 1.0)"})
-    urllib.request.urlopen(req, timeout=30).read()
+    """Post to #birdbox (the digest)."""
+    discord.post(DISCORD, payload, files, DRY_RUN)
 
 
 def digest(d, summ, best_jpg, acto_jpg):
     parts = [f"**{summ['visits']} visit{'s' if summ['visits'] != 1 else ''}**"]
-    if summ["inside"]:
-        parts.append(f"**{summ['inside']}** inside")
+    if summ.get("went_in"):
+        parts.append(f"**went in ×{summ['went_in']}**")
     if summ["first_visit"]:
         span = summ["first_visit"] if summ["first_visit"] == summ["last_visit"] else f"{summ['first_visit']}-{summ['last_visit']}"
         parts.append(span)
@@ -392,25 +382,6 @@ def latest_still(conn):
     return None
 
 
-def first_visit_notice(conn, today, eps):
-    vis = [e for e in eps if e["kind"] in VISIT_KINDS]
-    marker = os.path.join(STATE, f"first-visit-{today.isoformat()}")
-    if not vis or os.path.exists(marker):
-        return
-    e = vis[0]
-    files, img = [], best_still(conn, e)
-    if img is not None:
-        files = [os.path.join(STATE, "first-visit.jpg")]
-        write_jpg(files[0], img)
-    embed = {"title": f"🐦 First visit today · {hhmm(e['start'])}", "url": PAGE_URL, "color": 0x3B8ED0,
-             "description": "Someone's at the nest box." if e["kind"] == "entrance" else "Something's moving inside."}
-    if files:
-        embed["image"] = {"url": "attachment://first-visit.jpg"}
-    post({"embeds": [embed]}, files)
-    os.makedirs(STATE, exist_ok=True)
-    open(marker, "w").close()
-
-
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     nightly = "--nightly" in sys.argv
@@ -459,12 +430,13 @@ def main():
         eps = episodes(conn, today)
         taken = latest_still(conn)
         vis = [e for e in eps if e["kind"] in VISIT_KINDS]
-        week = sum(len(r["visits"]) for r in rows[-7:])
+        week = sum(len(r["visits"]) + len(r["inside"]) for r in rows[-7:])
         write_json(os.path.join(PUBLIC, "today.json"), {
             "updated": now.isoformat(timespec="seconds"),
             "latest_still": datetime.fromtimestamp(taken, TZ).isoformat(timespec="seconds") if taken else None,
             "visits": sum(1 for e in vis if e["kind"] == "entrance"),
             "inside": sum(1 for e in vis if e["kind"] == "inside"),
+            "went_in": sum(1 for e in vis if is_in(e)),
             "first_visit": hhmm(vis[0]["start"]) if vis else None,
             "last_visit": hhmm(vis[-1]["start"]) if vis else None,
             "visits_7d": week,
@@ -473,8 +445,6 @@ def main():
                        if os.path.exists(os.path.join(p, "summary.json"))), reverse=True)
         write_json(os.path.join(PUBLIC, "days.json"), {"days": days,
                                                        "season_nest": os.path.exists(os.path.join(PUBLIC, "season-nest.mp4"))})
-        if not nightly:
-            first_visit_notice(conn, today, eps)
 
 
 if __name__ == "__main__":

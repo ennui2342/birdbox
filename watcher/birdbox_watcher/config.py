@@ -19,6 +19,8 @@ PG_DSN = E("PG_DSN", "")                    # empty = off
 MQTT_HOST = E("MQTT_HOST", "")              # empty = off
 MQTT_PORT = int(E("MQTT_PORT", "1883"))
 MQTT_PREFIX = E("MQTT_PREFIX", "birdbox")
+DISCORD_WEBHOOK = E("DISCORD_WEBHOOK", "")  # #birdbox; empty = no notifications
+PAGE_URL = E("BIRDBOX_PAGE_URL", "https://zephyr.ecafe.org/nestbox/")
 
 FPS = 5
 W, H = 640, 360

@@ -41,6 +41,17 @@ FLAP_SWITCHES, FLAP_SECONDS = 2, 600   # this many switches in this long before 
 DELAY = IR_WINDOW + 1.0
 
 
+# A visit "went in" when the floor shows real activity, not just the hole: 2026-12-14 a blue
+# tit inside reached 0.66 on the floor; every peek so far 0.00; a finger dangling in through
+# the hole (indoor tests) up to 0.28. Provisional, like the other thresholds.
+WENT_IN_FLOOR = 0.35
+
+
+def went_in(kind, peak_floor):
+    """A visit where the bird came inside the box, not just to the hole."""
+    return kind == "inside" or (kind == "entrance" and (peak_floor or 0.0) >= WENT_IN_FLOOR)
+
+
 @dataclass
 class Episode:
     start: float

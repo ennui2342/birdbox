@@ -15,6 +15,7 @@ from . import config as C
 from .episodes import EpisodeDetector
 from .measure import Measurer
 from .mqtt import Mqtt
+from .notify import Notifier
 from .regions import masks
 from .store import Files, Influx, Postgres
 from .streams import Audio, Keyframes, LowRes
@@ -69,6 +70,11 @@ def main():
     influx = Influx(C.INFLUX_URL, C.INFLUX_DB, C.MOUNT)
     pg = Postgres(C.PG_DSN, C.MOUNT)
     mq = Mqtt(C.MQTT_HOST, C.MQTT_PORT, C.MQTT_PREFIX)
+    notifier = Notifier(C.DATA, C.MOUNT, C.DISCORD_WEBHOOK, C.PAGE_URL)
+    try:
+        notifier.seed_milestones(pg.conn)
+    except Exception as ex:
+        log.warning("milestone seed failed: %r", ex)
     q = queue.Queue()
 
     readers = [LowRes(C.SUB_STREAM, C.W, C.H, C.FPS, LowResWork(q)),
@@ -117,8 +123,14 @@ def main():
         for item in [p for p in pending if p[0] <= now]:
             pending.remove(item)
             _, e, eid = item
+            saved = []
             for t, jpg in keyframes.between(e.start - C.VISIT_PAD, e.end + C.VISIT_PAD):
-                pg.still(t, "visit", files.still(t, f"visit-{e.kind}", jpg), eid)
+                rel = files.still(t, f"visit-{e.kind}", jpg)
+                pg.still(t, "visit", rel, eid)
+                saved.append((t, os.path.join(files.root, rel)))
+            notifier.on_episode(e, saved, e.peak["floor"])
+
+        notifier.tick()
 
         if now - last_minute >= C.MINUTE_FRAME_EVERY and (k := keyframes.latest()):
             last_minute = now
