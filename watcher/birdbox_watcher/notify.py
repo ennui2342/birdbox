@@ -116,10 +116,20 @@ class Notifier:
         except Exception as ex:          # notifications must never take the watcher down
             log.warning("notify failed: %r", ex)
 
+    def _scheduled_before(self, t):
+        """The latest scheduled still (every 5 min) before time t: an empty-box fallback."""
+        lt = datetime.fromtimestamp(t, ZoneInfo(C.TZ))
+        folder = os.path.join(self.mount_dir, "stills", lt.strftime("%Y/%m/%d"))
+        try:
+            names = sorted(n for n in os.listdir(folder) if n.endswith("-scheduled.jpg") and n[:6] < lt.strftime("%H%M%S"))
+        except OSError:
+            return None
+        return os.path.join(folder, names[-1]) if names else None
+
     def _on_visit(self, e, still_paths, inside):
         before = [p for t, p in still_paths if t < e.start - 0.5]
         during = [p for t, p in still_paths if e.start - 0.5 <= t <= e.end + 1.5] or [p for _, p in still_paths]
-        bg_path = before[0] if before else (self.bout or {}).get("background")
+        bg_path = before[0] if before else ((self.bout or {}).get("background") or self._scheduled_before(e.start))
         if not during or not bg_path:
             return
         bg = cv2.imread(bg_path)
@@ -254,9 +264,11 @@ class Notifier:
         e = E(); e.start, e.end, e.kind = start, end, "entrance"
         during = [p for t, p in stills if start - 0.5 <= t <= end + 1.5]
         before = [p for t, p in stills if t < start - 0.5]
-        if not during or not before:
+        bg_path = before[0] if before else self._scheduled_before(start)
+        if not during or not bg_path:
+            log.info("milestone seed: no frames for episode %s", eid)
             return
-        bg = cv2.imread(before[0])
+        bg = cv2.imread(bg_path)
         scored = sorted(((frame_score(cv2.imread(p), bg, self.floor), p) for p in during), reverse=True)
         b = {"start": start, "end": end, "visits": 1, "went_in": 1, "strip": [during[0], scored[0][1], during[-1]],
              "best": scored[0][1]}

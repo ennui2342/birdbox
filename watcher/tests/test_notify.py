@@ -97,3 +97,18 @@ def test_hourly_cap(dirs, monkeypatch):
         t = t0 + i * (N.BOUT_GAP + 10)
         n.on_episode(ep(t), [(t - 3, p["bg"]), (t + 1, p["rim"])], 0.0)
     assert len(posts) == N.MAX_NEW_PER_HOUR
+
+
+def test_falls_back_to_a_scheduled_still_when_no_frame_before_the_visit(dirs, monkeypatch):
+    tmp, p = dirs
+    posts = []
+    monkeypatch.setattr(N.discord, "post", lambda *a, **k: posts.append(1) or "m")
+    n = N.Notifier(str(tmp), 2, "https://example.invalid/hook", "https://page")
+    t0 = 1_800_000_000.0
+    from datetime import datetime
+    lt = datetime.fromtimestamp(t0 - 120, N.ZoneInfo(N.C.TZ))
+    sched_dir = tmp / "mount-2" / "stills" / lt.strftime("%Y/%m/%d"); sched_dir.mkdir(parents=True)
+    sched = sched_dir / (lt.strftime("%H%M%S") + "-scheduled.jpg"); cv2.imwrite(str(sched), cv2.imread(p["bg"]))
+    # A long visit: the buffer no longer had anything from before it started.
+    n.on_episode(ep(t0, floor=0.66, secs=70), [(t0 + 40, p["in"]), (t0 + 42, p["rim"])], 0.66)
+    assert posts and n.bout["background"] == str(sched)

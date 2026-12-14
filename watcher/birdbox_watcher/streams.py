@@ -46,7 +46,10 @@ class LowRes(Reader):
 class Keyframes(Reader):
     """Decodes only the 1080p stream's keyframes (~every 2 s: cheap on a Pi) as JPEGs and
     keeps a rolling buffer, so stills from before an episode are still available."""
-    def __init__(self, url, keep_seconds=40):
+    # 5 min: visit stills are saved when an episode ENDS, from this buffer, so it must span the
+    # whole episode. At 40 s a 66 s visit (2026-12-14, a bird inside) lost its first 39 s,
+    # the arrival included. ~150 KB a keyframe every ~2.2 s: ~20 MB.
+    def __init__(self, url, keep_seconds=300):
         super().__init__("keyframes")
         self.args = ["-fflags", "nobuffer", "-skip_frame", "nokey", "-i", url, "-an", "-vsync", "0",
                      "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
