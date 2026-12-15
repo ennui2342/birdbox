@@ -294,10 +294,11 @@ def actogram_png(rows, out, width=720, row_h=9):
             cv2.rectangle(img, (70 + int(a * sx), y0), (70 + int(b * sx), y0 + row_h - 2), (122, 79, 58), -1)  # day (BGR of #3a4f7a)
         for a, b in r["night"]:
             cv2.rectangle(img, (70 + int(a * sx), y0), (70 + int(b * sx), y0 + row_h - 2), (74, 31, 28), -1)  # night (BGR of #1c1f4a)
-        for m in r["inside"]:
-            x = 70 + int(m * sx); cv2.line(img, (x, y0), (x, y0 + row_h - 3), (230, 200, 90), 2)
         for m in r["visits"]:
             x = 70 + int(m * sx); cv2.line(img, (x, y0), (x, y0 + row_h - 3), (60, 200, 255), 2)
+        # went in drawn last: a cluster of hole visits around it mustn't paint over it
+        for m in r["inside"]:
+            x = 70 + int(m * sx); cv2.line(img, (x, y0), (x, y0 + row_h - 3), (230, 200, 90), 2)
         label = date.fromisoformat(r["date"]).strftime("%a %d %b")
         cv2.putText(img, label, (4, y0 + row_h - 2), cv2.FONT_HERSHEY_SIMPLEX, 0.3, (200, 200, 200), 1, cv2.LINE_AA)
     for hr in range(0, 25, 6):

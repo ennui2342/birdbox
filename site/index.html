@@ -190,12 +190,14 @@
       (r.night || []).forEach(function (n) {
         s.push('<rect x="' + (P + n[0]) + '" y="' + y + '" width="' + (n[1] - n[0]) + '" height="' + (H - G) + '" fill="#1c1f4a"/>');
       });
-      (r.inside || []).forEach(function (m) {
-        s.push('<rect x="' + (P + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#7fb2ff"/>');
-      });
       (r.visits || []).forEach(function (m) {
         s.push('<rect x="' + (P + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#f2b45c"><title>' +
                dayName(r.date) + " " + Math.floor(m / 60) + ":" + ("0" + Math.floor(m % 60)).slice(-2) + '</title></rect>');
+      });
+      // Went-in marks last, so a cluster of hole visits around one can't paint over it.
+      (r.inside || []).forEach(function (m) {
+        s.push('<rect x="' + (P + m - 1) + '" y="' + y + '" width="3" height="' + (H - G) + '" fill="#7fb2ff"><title>' +
+               dayName(r.date) + " " + Math.floor(m / 60) + ":" + ("0" + Math.floor(m % 60)).slice(-2) + ', went in</title></rect>');
       });
     });
     s.push('</svg>');
