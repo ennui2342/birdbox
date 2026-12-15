@@ -404,7 +404,10 @@ def main():
             if summ is not None and (summ["visits"] or summ["inside"]) and d >= today - timedelta(days=1):
                 out = os.path.join(PUBLIC, "days", d.isoformat())
                 best = os.path.join(out, "clip-1.jpg") if summ["clips"] else None
-                rows = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(STATE, "rows", "*.json")))[-13:]]
+                # The live run after midnight has usually cached day d already: take the rows
+                # before it, then d itself fresh, or the picture shows d twice.
+                rows = [json.load(open(p)) for p in sorted(glob.glob(os.path.join(STATE, "rows", "*.json")))
+                        if os.path.basename(p)[:10] < d.isoformat()][-13:]
                 rows.append(actogram_row(d, episodes(conn, d), ir_minutes(d)))
                 acto = os.path.join(STATE, "digest-actogram.jpg")
                 actogram_png(rows[-14:], acto)
