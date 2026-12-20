@@ -35,6 +35,7 @@ from . import config as C
 from . import discord
 from .enhance import enhance, FFMPEG_VF
 from .episodes import went_in
+from .store import NOT_FALSE
 
 log = logging.getLogger("render")
 TZ = ZoneInfo(C.TZ)
@@ -69,7 +70,7 @@ def episodes(conn, d):
     rows = conn.execute(
         "SELECT id, extract(epoch from started_at), extract(epoch from ended_at), kind, "
         "peak_entrance, peak_floor FROM episodes WHERE mount = %s AND started_at >= %s "
-        "AND started_at < %s ORDER BY started_at", (C.MOUNT, a, b)).fetchall()
+        f"AND started_at < %s AND {NOT_FALSE} ORDER BY started_at", (C.MOUNT, a, b)).fetchall()
     return [dict(id=r[0], start=float(r[1]), end=float(r[2]), kind=r[3],
                  entrance=r[4] or 0.0, floor=r[5] or 0.0) for r in rows]
 

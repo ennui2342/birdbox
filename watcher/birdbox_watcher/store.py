@@ -108,6 +108,12 @@ CREATE TABLE IF NOT EXISTS labels (
 """
 
 
+# Episodes a person has labelled false (rain on the floor, a hand at the roof) are kept as
+# training data but left out of counts, the page, the digest and milestones.
+NOT_FALSE = ("NOT EXISTS (SELECT 1 FROM labels l WHERE l.episode_id = episodes.id "
+             "AND l.label = 'visit-false')")
+
+
 class Postgres:
     def __init__(self, dsn, mount):
         self.mount, self.conn = mount, None
@@ -139,5 +145,5 @@ class Postgres:
             return 0
         return self.conn.execute(
             "SELECT count(*) FROM episodes WHERE kind = 'entrance' AND mount = %s "
-            "AND (started_at AT TIME ZONE %s)::date = (now() AT TIME ZONE %s)::date",
+            f"AND {NOT_FALSE} AND (started_at AT TIME ZONE %s)::date = (now() AT TIME ZONE %s)::date",
             (self.mount, tz, tz)).fetchone()[0]
