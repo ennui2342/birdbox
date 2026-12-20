@@ -27,6 +27,7 @@ from . import config as C
 from . import discord
 from .enhance import enhance
 from .episodes import went_in
+from .store import NOT_FALSE
 from .regions import masks
 
 log = logging.getLogger(__name__)
@@ -247,6 +248,7 @@ class Notifier:
         row = conn.execute(
             "SELECT id, extract(epoch from started_at), extract(epoch from ended_at) FROM episodes "
             "WHERE mount = %s AND (kind = 'inside' OR (kind = 'entrance' AND peak_floor >= %s)) "
+            f"AND {NOT_FALSE} "
             "ORDER BY started_at LIMIT 1", (C.MOUNT, WENT_IN_FLOOR)).fetchone()
         if not row:
             return

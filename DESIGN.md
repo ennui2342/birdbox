@@ -228,6 +228,12 @@ as a new mount epoch.
   the Pi); not worth shipping frames to the Mac for ~10% more. Revisit for a "photo of the day"
   with a newer (diffusion-based) restoration model, or once better source footage exists. Also: a strong email to Green Feathers asking
   them to stop crippling the non-app stream.
+- **2026-12-20: rain in the box, roof felted.** On 19 Dec 21:43-22:03 (IR) raindrops coming
+  through the roof spotted the floor: 2 `inside` + 7 `lighting` episodes. Mark fitted felt over
+  the roof on 20 Dec at 12:28, which made 3 more (one counted as a hole visit). All 12 are labelled
+  `visit-false` in Postgres, and from now on **episodes labelled `visit-false` are left out** of the
+  HA visit count, the page, the digest and the first-inside milestone (the rows stay as training
+  data). To drop a false detection: insert a `visit-false` label for its episode.
 - **Build order (agreed 2026-12-01):** detector proven on 2-3 outdoor days -> daily renderer on
   the cluster (timelapse, actogram row + season actogram, daily nest frame, best moments/clips,
   all to the NAS) -> `#birdbox` daily digest + Grafana dashboard -> public zephyr tab in January,
